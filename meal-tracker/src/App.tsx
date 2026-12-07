@@ -8,12 +8,9 @@ import {
   Clock3,
   Cookie,
   Globe,
-  Mic,
   MoonStar,
   Pencil,
   Plus,
-  Salad,
-  Square,
   Target,
   Trash2,
   Utensils,
@@ -22,8 +19,6 @@ import {
 import { CHATGPT_TEMPORARY_CHAT_URL, CURRENT_UPDATE_NOTICE_VERSION, MEAL_NOTE_MAX_LENGTH } from "./lib/constants";
 import { computeDailyStats, formatDateDMY, formatInterval, formatMealIntervalStat, formatNumberPerDay, formatTimeHM, formatTodayFeedTitle, getAllMealsSorted, getDayKey, getTodayMeals, pruneOldMeals, roundToHalfHour } from "./lib/date";
 import { t } from "./lib/i18n";
-import { getSpeechConstructor, startMealDictation } from "./lib/meal-dictation";
-import type { MealDictation } from "./lib/meal-dictation";
 import { isWelcomeSeen, loadGoals, loadLang, loadMeals, markUpdateNoticeSeen, markWelcomeSeen, saveGoals, saveLang, saveMeals, shouldShowUpdateNotice } from "./lib/storage";
 import type { ConfirmState, DailyStats, GoalsState, Lang, MealEntry, PeriodKey, ToastState, ViewKey } from "./types";
 
@@ -84,17 +79,32 @@ function buildNutritionPrompt(lang: Lang, foodLog: string) {
 
 const statsBreakdownGridClass = "grid-cols-[minmax(58px,1.1fr)_minmax(0,0.8fr)_minmax(0,0.9fr)_minmax(0,1.2fr)_minmax(0,1fr)]";
 
+type StatsSummary = { meals: string; snacks: string; sleep: string; interval: string };
+
+function summarizeStats(stats: DailyStats[], lang: Lang): StatsSummary {
+  const daysCount = stats.length;
+  if (!daysCount) {
+    return { meals: "0", snacks: "0", sleep: t(lang, "stats.notEnoughData"), interval: t(lang, "stats.notEnoughData") };
+  }
+  const totalMeals = stats.reduce((sum, day) => sum + day.count, 0);
+  const totalSnacks = stats.reduce((sum, day) => sum + day.snacksCount, 0);
+  const sleepIntervals = stats.flatMap((day) => day.sleepInterval == null ? [] : [day.sleepInterval]);
+  const avgIntervals = stats.flatMap((day) => day.avgInterval == null ? [] : [day.avgInterval]);
+  return {
+    meals: formatNumberPerDay(totalMeals / daysCount),
+    snacks: formatNumberPerDay(totalSnacks / daysCount),
+    sleep: sleepIntervals.length ? formatInterval(sleepIntervals.reduce((a, b) => a + b, 0) / sleepIntervals.length, lang) : t(lang, "stats.notEnoughData"),
+    interval: avgIntervals.length ? formatInterval(avgIntervals.reduce((a, b) => a + b, 0) / avgIntervals.length, lang) : t(lang, "stats.notEnoughData")
+  };
+}
+
 function App() {
   const [lang, setLang] = useState<Lang>(() => loadLang());
   const [meals, setMeals] = useState<MealEntry[]>(() => pruneOldMeals(loadMeals()));
   const [goals, setGoals] = useState<GoalsState>(() => loadGoals());
   const [view, setView] = useState<ViewKey>("today");
-  const [period, setPeriod] = useState<PeriodKey>("today");
+  const [period, setPeriod] = useState<PeriodKey>("7");
   const [mealNote, setMealNote] = useState("");
-  const [isListening, setIsListening] = useState(false);
-  const [voiceStopping, setVoiceStopping] = useState(false);
-  const [voiceMessage, setVoiceMessage] = useState("");
-  const dictationRef = useRef<MealDictation | null>(null);
   const [toast, setToast] = useState<null | ToastState>(null);
   const [confirmState, setConfirmState] = useState<null | ConfirmState>(null);
   const [detailDay, setDetailDay] = useState<null | DailyStats>(null);
@@ -108,26 +118,6 @@ function App() {
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: "auto" });
   }, [view]);
-
-  useEffect(() => {
-    function cancelDictation() {
-      dictationRef.current?.cancel();
-      dictationRef.current = null;
-      setIsListening(false);
-      setVoiceStopping(false);
-      setVoiceMessage("");
-    }
-    function handleVisibility() {
-      if (document.hidden) cancelDictation();
-    }
-    cancelDictation();
-    document.addEventListener("visibilitychange", handleVisibility);
-    return () => {
-      document.removeEventListener("visibilitychange", handleVisibility);
-      dictationRef.current?.cancel();
-      dictationRef.current = null;
-    };
-  }, [view, lang]);
 
   useEffect(() => {
     saveLang(lang);
@@ -147,10 +137,6 @@ function App() {
   const allSorted = useMemo(() => getAllMealsSorted(meals), [meals]);
   const dailyStats = useMemo(() => computeDailyStats(meals), [meals]);
   const filteredStats = useMemo(() => {
-    if (period === "today") {
-      const todayKey = getDayKey(new Date());
-      return dailyStats.filter((day) => day.key === todayKey);
-    }
     const days = Number(period);
     const cutoff = Date.now() - days * 24 * 60 * 60 * 1000;
     return dailyStats.filter((day) => day.ts >= cutoff);
@@ -171,22 +157,11 @@ function App() {
     );
   }, [currentGoalValues.maxSnacks, currentGoalValues.meals, goals]);
 
-  const periodSummary = useMemo(() => {
-    const daysCount = filteredStats.length;
-    if (!daysCount) {
-      return { meals: "0", snacks: "0", sleep: t(lang, "stats.notEnoughData"), interval: t(lang, "stats.notEnoughData") };
-    }
-    const totalMeals = filteredStats.reduce((sum, day) => sum + day.count, 0);
-    const totalSnacks = filteredStats.reduce((sum, day) => sum + day.snacksCount, 0);
-    const sleepIntervals = filteredStats.flatMap((day) => day.sleepInterval == null ? [] : [day.sleepInterval]);
-    const avgIntervals = filteredStats.flatMap((day) => day.avgInterval == null ? [] : [day.avgInterval]);
-    return {
-      meals: formatNumberPerDay(totalMeals / daysCount),
-      snacks: formatNumberPerDay(totalSnacks / daysCount),
-      sleep: sleepIntervals.length ? formatInterval(sleepIntervals.reduce((a, b) => a + b, 0) / sleepIntervals.length, lang) : t(lang, "stats.notEnoughData"),
-      interval: avgIntervals.length ? formatInterval(avgIntervals.reduce((a, b) => a + b, 0) / avgIntervals.length, lang) : t(lang, "stats.notEnoughData")
-    };
-  }, [filteredStats, lang]);
+  const periodSummary = useMemo(() => summarizeStats(filteredStats, lang), [filteredStats, lang]);
+  const todaySummary = useMemo(() => {
+    const todayKey = getDayKey(new Date());
+    return summarizeStats(dailyStats.filter((day) => day.key === todayKey), lang);
+  }, [dailyStats, lang]);
 
   const sinceLast = useMemo(() => {
     if (!allSorted.length) return "–";
@@ -207,7 +182,7 @@ function App() {
   }
 
   function handleAddMeal() {
-    if (!noteValid || isListening) return;
+    if (!noteValid) return;
     const newMeal: MealEntry = {
       id: `m_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
       ts: Date.now(),
@@ -216,53 +191,6 @@ function App() {
     };
     setMeals((current) => pruneOldMeals([...current, newMeal]));
     setMealNote("");
-  }
-
-  function toggleDictation() {
-    if (isListening) {
-      setVoiceStopping(true);
-      dictationRef.current?.stop();
-      return;
-    }
-    const Recognition = getSpeechConstructor();
-    if (!Recognition) {
-      setVoiceMessage(t(lang, "voice.unsupported"));
-      return;
-    }
-    setVoiceMessage("");
-    setVoiceStopping(false);
-    setIsListening(true);
-    try {
-      dictationRef.current = startMealDictation(Recognition, {
-        lang: lang === "ru" ? "ru-RU" : "en-US",
-        text: mealNote,
-        onText: setMealNote,
-        onEnd: () => {
-          dictationRef.current = null;
-          setIsListening(false);
-          setVoiceStopping(false);
-        },
-        onError: (error) => {
-          const key = error === "not-allowed" || error === "service-not-allowed" ? "voice.permission"
-            : error === "audio-capture" ? "voice.microphone"
-            : error === "network" ? "voice.network"
-            : error === "no-speech" ? "voice.noSpeech" : "voice.error";
-          setVoiceMessage(t(lang, key));
-        }
-      });
-    } catch {
-      setIsListening(false);
-      setVoiceMessage(t(lang, "voice.error"));
-    }
-  }
-
-  function editMealDraft(value: string) {
-    dictationRef.current?.cancel();
-    dictationRef.current = null;
-    setIsListening(false);
-    setVoiceStopping(false);
-    setVoiceMessage("");
-    setMealNote(value);
   }
 
   function toggleSnack(id: string) {
@@ -448,15 +376,9 @@ function App() {
                   <span className="section-icon" aria-hidden="true"><Utensils size={18} strokeWidth={1.6} /></span>
                 </div>
                 <label htmlFor="mealNote" className="sr-only">{t(lang, "textarea.label")}</label>
-                <div className="relative">
-                  <textarea id="mealNote" value={mealNote} onChange={(event) => editMealDraft(event.target.value)} placeholder={t(lang, "textarea.placeholder")} aria-invalid={!noteValid} aria-describedby={!noteValid ? "mealNoteHint" : isListening || voiceMessage ? "voiceStatus" : undefined} className="field min-h-[112px] pr-16" />
-                  <button type="button" onClick={toggleDictation} disabled={voiceStopping} aria-pressed={isListening} aria-label={t(lang, isListening ? "voice.stop" : "voice.start")} title={t(lang, isListening ? "voice.stop" : "voice.start")} className={`voice-button ${isListening ? "voice-button-active" : ""}`}>
-                    {isListening ? <Square size={15} fill="currentColor" aria-hidden="true" /> : <Mic size={19} strokeWidth={1.7} aria-hidden="true" />}
-                  </button>
-                </div>
-                <p id="voiceStatus" role="status" className={isListening || voiceMessage ? "mt-2 text-xs leading-5 text-accent" : "sr-only"}>{isListening ? t(lang, voiceStopping ? "voice.processing" : "voice.listening") : voiceMessage}</p>
+                <textarea id="mealNote" value={mealNote} onChange={(event) => setMealNote(event.target.value)} placeholder={t(lang, "textarea.placeholder")} aria-invalid={!noteValid} aria-describedby={noteValid ? undefined : "mealNoteHint"} className="field min-h-[112px]" />
                 {!noteValid ? <p id="mealNoteHint" className="mt-2 text-[11px] leading-5 text-danger">{t(lang, "textarea.error")}</p> : null}
-                <button type="button" onClick={handleAddMeal} disabled={!noteValid || isListening} className="button-primary mt-4">
+                <button type="button" onClick={handleAddMeal} disabled={!noteValid} className="button-primary mt-4">
                   <Plus size={18} strokeWidth={1.8} aria-hidden="true" />{t(lang, "btn.eating")}
                 </button>
                 <p className="last-meal"><Clock3 size={13} aria-hidden="true" /><span>{t(lang, "last.meal")}<span className="font-medium text-text">{sinceLast}</span></span></p>
@@ -465,15 +387,12 @@ function App() {
               <section className="surface-card">
                 <div className="mb-5 flex items-center justify-between gap-2">
                   <h2 className="text-[17px] font-semibold tracking-[-0.025em]">{formatTodayFeedTitle(lang)}</h2>
-                  {todayMeals.length ? <span className="flex h-7 min-w-7 items-center justify-center rounded-full bg-accentSoft px-2 text-xs font-semibold text-accent">{todayMeals.length}</span> : null}
                 </div>
+                <SummaryMetrics lang={lang} summary={todaySummary} compact />
                 {!todayMeals.length ? (
-                  <div className="empty-state">
-                    <span className="empty-mark" aria-hidden="true"><Salad size={26} strokeWidth={1.4} /></span>
-                    <p className="text-sm font-medium">{t(lang, "list.empty")}</p>
-                  </div>
+                  <p className="mt-5 text-center text-xs text-muted">{t(lang, "list.empty")}</p>
                 ) : (
-                  <div>
+                  <div className="mt-5 border-t border-line pt-5">
                     {todayMeals.map((meal, index) => {
                       const prev = index === 0 ? allSorted[allSorted.findIndex((item) => item.id === meal.id) - 1] : todayMeals[index - 1];
                       return (
@@ -514,27 +433,11 @@ function App() {
               <section className="surface-card">
                 <div className="flex items-center justify-between gap-3"><h2 className="section-title">{t(lang, "period.stats")}</h2><span className="section-icon" aria-hidden="true"><ChartNoAxesCombined size={18} strokeWidth={1.6} /></span></div>
                 <div className="period-selector" role="group" aria-label={t(lang, "period.stats")}>
-                  {(["today", "7", "14", "21"] as PeriodKey[]).map((item) => (
-                    <button key={item} type="button" onClick={() => setPeriod(item)} aria-pressed={period === item} aria-label={item === "today" ? t(lang, "period.today") : t(lang, "period.days", { count: item })} className="period-button">{t(lang, `period.${item}` as never)}</button>
+                  {(["7", "14", "21"] as PeriodKey[]).map((item) => (
+                    <button key={item} type="button" onClick={() => setPeriod(item)} aria-pressed={period === item} aria-label={t(lang, "period.days", { count: item })} className="period-button">{t(lang, `period.${item}` as never)}</button>
                   ))}
                 </div>
-                <div className="mt-4 grid grid-cols-2 gap-2.5">
-                  {[
-                    { label: t(lang, "stat.meals"), value: periodSummary.meals, icon: Utensils },
-                    { label: t(lang, "stat.snacks"), value: periodSummary.snacks, icon: Cookie },
-                    { label: t(lang, "stat.sleep"), value: periodSummary.sleep, icon: MoonStar },
-                    { label: t(lang, "stat.dayInterval"), value: periodSummary.interval, icon: Clock3 }
-                  ].map((item) => {
-                    const placeholder = item.value === t(lang, "stats.notEnoughData");
-                    return (
-                      <div key={item.label} className="stat-tile">
-                        <item.icon size={18} strokeWidth={1.6} className="stat-icon" aria-hidden="true" />
-                        <div className={`break-words font-semibold leading-tight tracking-[-0.035em] ${placeholder ? "text-lg text-muted" : "text-[26px]"}`}>{item.value}</div>
-                        <div className="mt-2 text-[11px] leading-4 text-muted">{item.label}</div>
-                      </div>
-                    );
-                  })}
-                </div>
+                <SummaryMetrics lang={lang} summary={periodSummary} />
                 <p className="mt-4 flex items-center gap-1.5 text-[11px] text-muted"><Clock3 size={12} aria-hidden="true" />{t(lang, "stats.retention")}</p>
               </section>
 
@@ -639,6 +542,30 @@ function App() {
       ) : null}
       {toast ? <div role="status" className="fixed bottom-5 left-1/2 z-50 w-[min(320px,calc(100vw-28px))] -translate-x-1/2 rounded-2xl border border-line bg-panel px-4 py-3 shadow-shell"><p className="text-sm font-semibold">{toast.title}</p>{toast.text ? <p className="mt-1 text-xs text-muted">{toast.text}</p> : null}</div> : null}
     </div>
+  );
+}
+
+function SummaryMetrics(props: { lang: Lang; summary: StatsSummary; compact?: boolean }) {
+  const { lang, summary, compact } = props;
+  const items = [
+    { label: t(lang, "stat.meals"), value: summary.meals, icon: Utensils },
+    { label: t(lang, "stat.snacks"), value: summary.snacks, icon: Cookie },
+    { label: t(lang, "stat.sleep"), value: summary.sleep, icon: MoonStar },
+    { label: t(lang, "stat.dayInterval"), value: summary.interval, icon: Clock3 }
+  ];
+  return (
+    <dl className={compact ? "grid grid-cols-2 gap-2 min-[440px]:grid-cols-4" : "mt-4 grid grid-cols-2 gap-2.5"}>
+      {items.map((item) => {
+        const placeholder = item.value === t(lang, "stats.notEnoughData");
+        return (
+          <div key={item.label} className={compact ? "flex min-w-0 flex-col rounded-2xl bg-shell p-3" : "stat-tile"}>
+            {!compact ? <item.icon size={18} strokeWidth={1.6} className="stat-icon" aria-hidden="true" /> : null}
+            <dt className={`order-2 ${compact ? "mt-1" : "mt-2"} text-[11px] leading-4 text-muted`}>{item.label}</dt>
+            <dd className={`order-1 break-words font-semibold leading-tight tracking-[-0.035em] ${placeholder ? "text-lg text-muted" : compact ? "text-[20px]" : "text-[26px]"}`}>{compact && placeholder ? "–" : item.value}</dd>
+          </div>
+        );
+      })}
+    </dl>
   );
 }
 

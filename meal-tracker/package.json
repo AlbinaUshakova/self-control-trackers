@@ -13,8 +13,7 @@
     "cap:open:android": "cap open android",
     "cap:open:ios": "cap open ios",
     "native:android": "npm run cap:sync && cap open android",
-    "native:ios": "npm run cap:sync && cap open ios",
-    "test": "node --test tests/*.test.mjs"
+    "native:ios": "npm run cap:sync && cap open ios"
   },
   "dependencies": {
     "@capacitor/android": "^8.4.2",

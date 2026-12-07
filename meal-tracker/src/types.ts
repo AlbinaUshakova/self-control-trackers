@@ -1,6 +1,6 @@
 export type Lang = "ru" | "en";
 export type ViewKey = "today" | "stats" | "goals";
-export type PeriodKey = "today" | "7" | "14" | "21";
+export type PeriodKey = "7" | "14" | "21";
 
 export type MealEntry = {
   id: string;

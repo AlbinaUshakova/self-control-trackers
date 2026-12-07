@@ -1,5 +1,11 @@
 # Version Notes
 
+## 2026-12-07 — simpler input and daily summary
+
+- Removed the app microphone button and browser speech-recognition integration; standard keyboard dictation remains available through the text field.
+- Moved the current-day summary to Today and removed the duplicate daily selector from Stats. Period choices are 7, 14, and 21 days, defaulting to 7.
+- Kept the ChatGPT feature hint visible for an empty diary.
+
 ## 2026-12-07 — voice input
 
 - Added editable Russian/English meal dictation using the browser speech API, with stop, permission/error feedback, and a keyboard-dictation hint when unsupported.
