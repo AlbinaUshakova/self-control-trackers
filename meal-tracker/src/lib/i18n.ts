@@ -2,6 +2,13 @@ import type { Lang } from "../types";
 
 export const translations = {
   en: {
+    "nav.label": "Main sections",
+    "dialog.close": "Close",
+    "meal.editTime": "Edit time",
+    "meal.editNote": "Edit note",
+    "goals.decrease": "Decrease",
+    "goals.increase": "Increase",
+    "period.days": "{count} days",
     "tab.today": "Today",
     "tab.stats": "Stats",
     "tab.goals": "Goals",
@@ -98,6 +105,13 @@ export const translations = {
     "alert.invalidTimeRange": "Hours must be 0–23, minutes 0–59."
   },
   ru: {
+    "nav.label": "Разделы приложения",
+    "dialog.close": "Закрыть",
+    "meal.editTime": "Изменить время",
+    "meal.editNote": "Изменить описание",
+    "goals.decrease": "Уменьшить",
+    "goals.increase": "Увеличить",
+    "period.days": "{count} дней",
     "tab.today": "Сегодня",
     "tab.stats": "Статистика",
     "tab.goals": "Цели",

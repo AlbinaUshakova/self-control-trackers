@@ -5,26 +5,29 @@ export default {
   theme: {
     extend: {
       colors: {
-        ink: "#03101f",
-        shell: "#081320",
-        panel: "#0d1829",
-        panelAlt: "#101d31",
-        line: "rgba(148, 163, 184, 0.14)",
-        text: "#f8fafc",
-        muted: "#8da0b8",
-        accent: "#2DD184",
-        danger: "#fb7185"
+        ink: "#eeeae6",
+        shell: "#faf8f5",
+        panel: "#ffffff",
+        panelAlt: "#f5f2ef",
+        line: "#e8e3e0",
+        text: "#302a35",
+        muted: "#756d79",
+        accent: "#735692",
+        accentSoft: "#f0eaf6",
+        snack: "#9a5b32",
+        snackSoft: "#faf0e5",
+        danger: "#b54b57"
       },
       boxShadow: {
-        shell: "0 30px 70px rgba(0,0,0,0.52)",
-        panel: "0 14px 30px rgba(0,0,0,0.28)",
-        accent: "0 6px 16px rgba(45,209,132,0.10)"
+        shell: "0 16px 60px -24px rgba(64, 42, 54, 0.18)",
+        panel: "0 3px 16px -8px rgba(64, 42, 54, 0.09)",
+        accent: "0 4px 12px -4px rgba(115, 86, 146, 0.3)"
       },
       borderRadius: {
         app: "28px"
       },
       fontFamily: {
-        sans: ["Inter", "SF Pro Display", "SF Pro Text", "system-ui", "sans-serif"]
+        sans: ["-apple-system", "BlinkMacSystemFont", "Segoe UI", "sans-serif"]
       }
     }
   },

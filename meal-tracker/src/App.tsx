@@ -1,7 +1,10 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import {
   ArrowDownToLine,
+  ArrowUpRight,
+  ChartNoAxesCombined,
+  ChevronRight,
   Clock3,
   Cookie,
   Globe,
@@ -9,7 +12,11 @@ import {
   Pencil,
   Plus,
   Salad,
-  Trash2
+  Sparkles,
+  Target,
+  Trash2,
+  Utensils,
+  X
 } from "lucide-react";
 import { CURRENT_UPDATE_NOTICE_VERSION, MEAL_NOTE_MAX_LENGTH } from "./lib/constants";
 import { computeDailyStats, formatDateDMY, formatInterval, formatMealIntervalStat, formatNumberPerDay, formatTimeHM, formatTodayFeedTitle, getAllMealsSorted, getDayKey, getTodayMeals, pruneOldMeals, roundToHalfHour } from "./lib/date";
@@ -72,7 +79,7 @@ function buildNutritionPrompt(lang: Lang, foodLog: string) {
   return `${instruction}\n\n${foodLog}`;
 }
 
-const statsBreakdownGridClass = "grid-cols-[minmax(64px,0.92fr)_minmax(0,0.86fr)_minmax(0,0.96fr)_minmax(0,1.18fr)_minmax(0,1.08fr)]";
+const statsBreakdownGridClass = "grid-cols-[minmax(58px,1.1fr)_minmax(0,0.8fr)_minmax(0,0.9fr)_minmax(0,1.2fr)_minmax(0,1fr)]";
 
 function App() {
   const [lang, setLang] = useState<Lang>(() => loadLang());
@@ -312,112 +319,93 @@ function App() {
   }
 
   return (
-    <div className="min-h-screen px-[max(12px,var(--safe-left))] pt-[max(16px,var(--safe-top))] pb-[max(16px,var(--safe-bottom))]">
-      <div className="mx-auto flex w-full max-w-[480px] flex-col bg-[linear-gradient(180deg,rgba(15,23,42,0.98),rgba(8,15,31,0.98))] px-3.5 pb-5 sm:min-h-[calc(100vh-32px)] sm:rounded-app sm:border sm:border-white/10 sm:shadow-shell">
-        <header className="sticky top-0 z-20 -mx-3.5 flex items-center justify-between gap-3 bg-[linear-gradient(180deg,rgba(12,19,36,0.98),rgba(12,19,36,0.88)_82%,rgba(12,19,36,0))] px-3.5 pb-3 pt-4 backdrop-blur">
+    <div className="app-page">
+      <div className="app-frame">
+        <header className="app-header">
           <div className="flex min-w-0 items-center gap-3">
-            <div className="grid h-10 w-10 place-items-center rounded-2xl border border-accent/20 bg-[linear-gradient(180deg,rgba(27,44,72,0.98),rgba(14,24,43,0.98))] text-[#9ff3c8] shadow-panel">
-              <Salad size={18} />
-            </div>
-            <div className="min-w-0">
-              <span className="mb-0.5 block text-[11px] text-muted">{t(lang, "brand.kicker")}</span>
-              <h1 className="text-[30px] font-extrabold leading-none tracking-[-0.03em] text-text">EatLog</h1>
+            <div className="brand-mark" aria-hidden="true"><Salad size={23} strokeWidth={1.6} /></div>
+            <div>
+              <h1 className="text-[28px] font-semibold leading-none tracking-[-0.055em]">EatLog<span className="text-accent">.</span></h1>
+              <p className="mt-1 text-[11px] leading-none text-muted">{t(lang, "brand.kicker")}</p>
             </div>
           </div>
-          <button
-            type="button"
-            onClick={() => setLang((current) => current === "ru" ? "en" : "ru")}
-            className="inline-flex min-h-11 items-center rounded-full border border-white/10 bg-white/5 px-3 text-sm font-bold text-muted"
-            aria-label={lang === "ru" ? "Переключить язык приложения" : "Switch app language"}
-          >
-            <Globe size={16} className="mr-2" />
-            {lang.toUpperCase()}
+          <button type="button" onClick={() => setLang((current) => current === "ru" ? "en" : "ru")} className="language-button" aria-label={lang === "ru" ? "Переключить язык приложения" : "Switch app language"}>
+            <Globe size={14} aria-hidden="true" />{lang.toUpperCase()}
           </button>
         </header>
 
-        <div className="sticky top-[68px] z-10 -mx-3.5 bg-[linear-gradient(180deg,rgba(12,19,36,0.98),rgba(12,19,36,0.78)_76%,rgba(12,19,36,0))] px-3.5 pb-3">
-          <div role="tablist" aria-label="Main sections" className="grid grid-cols-3 gap-1.5 rounded-[18px] border border-white/10 bg-[#09111f]/80 p-1.5">
-            {(["today", "stats", "goals"] as ViewKey[]).map((tab) => (
-              <button
-                key={tab}
-                role="tab"
-                aria-selected={view === tab}
-                tabIndex={view === tab ? 0 : -1}
-                onClick={() => setView(tab)}
-                className={`min-h-[46px] rounded-[14px] px-3 text-sm font-semibold outline-none transition focus-visible:ring-2 focus-visible:ring-accent/30 focus-visible:ring-offset-0 ${view === tab ? "bg-[linear-gradient(180deg,#2ed184_0%,#25c97a_100%)] text-[#03210f] shadow-[0_2px_8px_rgba(45,209,132,0.08)]" : "bg-slate-900/20 text-slate-300"}`}
-              >
-                {t(lang, `tab.${tab}` as never)}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        <main className="pb-4">
-          {view === "today" && (
-            <div className="space-y-3">
-              <section className="rounded-[22px] border border-accent/15 bg-[linear-gradient(180deg,rgba(7,16,30,0.99),rgba(2,6,23,0.99))] p-4 shadow-panel">
-                <h2 className="mb-3 text-[22px] font-bold tracking-[-0.02em] text-text">{t(lang, "h.newMeal")}</h2>
-                <label htmlFor="mealNote" className="mb-2 block text-[13px] font-semibold text-slate-200">{t(lang, "textarea.label")}</label>
-                <textarea
-                  id="mealNote"
-                  value={mealNote}
-                  onChange={(event) => setMealNote(event.target.value)}
-                  placeholder={t(lang, "textarea.placeholder")}
-                  className={`min-h-[96px] w-full rounded-2xl border px-3 py-3 text-base text-text outline-none transition ${noteValid ? "border-slate-700 bg-slate-950/70 focus:border-accent focus:ring-4 focus:ring-accent/10" : "border-danger/70 bg-slate-950/70 ring-4 ring-danger/10"}`}
-                />
-                <div className="mb-3 mt-2">
-                  <p className={`text-[12px] leading-5 ${noteValid ? "text-muted" : "text-rose-300"}`}>{t(lang, noteValid ? "textarea.status" : "textarea.error")}</p>
-                </div>
-                <button
-                  type="button"
-                  onClick={handleAddMeal}
-                  disabled={!noteValid}
-                  className="inline-flex min-h-[52px] w-full items-center justify-center rounded-[18px] bg-[linear-gradient(180deg,#2ed184_0%,#25c97a_100%)] px-5 text-sm font-semibold text-[#03210f] shadow-[0_8px_24px_rgba(45,209,132,0.22)] disabled:cursor-not-allowed disabled:shadow-none disabled:opacity-60"
-                >
-                  <Plus size={18} className="mr-2" />
-                  {t(lang, "btn.eating")}
+        <nav className="nav-wrap" aria-label={t(lang, "nav.label")}>
+          <div role="tablist" aria-label={t(lang, "nav.label")} className="main-tabs" onKeyDown={(event) => {
+            const tabs: ViewKey[] = ["today", "stats", "goals"];
+            const index = tabs.indexOf(view);
+            const nextIndex = event.key === "ArrowRight" ? (index + 1) % tabs.length
+              : event.key === "ArrowLeft" ? (index + tabs.length - 1) % tabs.length
+              : event.key === "Home" ? 0 : event.key === "End" ? tabs.length - 1 : null;
+            if (nextIndex == null) return;
+            event.preventDefault();
+            setView(tabs[nextIndex]);
+            event.currentTarget.querySelector<HTMLButtonElement>(`#tab-${tabs[nextIndex]}`)?.focus();
+          }}>
+            {(["today", "stats", "goals"] as ViewKey[]).map((tab) => {
+              const Icon = tab === "today" ? Utensils : tab === "stats" ? ChartNoAxesCombined : Target;
+              return (
+                <button key={tab} id={`tab-${tab}`} role="tab" aria-selected={view === tab} aria-controls={`panel-${tab}`} tabIndex={view === tab ? 0 : -1} onClick={() => setView(tab)} className="main-tab">
+                  <Icon size={16} strokeWidth={1.7} aria-hidden="true" />{t(lang, `tab.${tab}` as never)}
                 </button>
-                <p className="mt-3 text-[12px] text-muted">{t(lang, "last.meal")}{sinceLast}</p>
+              );
+            })}
+          </div>
+        </nav>
+
+        <main id={`panel-${view}`} role="tabpanel" aria-labelledby={`tab-${view}`} className="pb-4">
+          {view === "today" && (
+            <div className="space-y-4">
+              <section className="surface-card">
+                <div className="mb-5 flex items-center justify-between gap-3">
+                  <h2 className="section-title">{t(lang, "h.newMeal")}</h2>
+                  <span className="section-icon" aria-hidden="true"><Utensils size={18} strokeWidth={1.6} /></span>
+                </div>
+                <label htmlFor="mealNote" className="mb-2.5 block text-[13px] font-medium">{t(lang, "textarea.label")}</label>
+                <textarea id="mealNote" value={mealNote} onChange={(event) => setMealNote(event.target.value)} placeholder={t(lang, "textarea.placeholder")} aria-invalid={!noteValid} aria-describedby="mealNoteHint" className="field min-h-[112px]" />
+                <p id="mealNoteHint" className={`mb-4 mt-2 text-[11px] leading-5 ${noteValid ? "text-muted" : "text-danger"}`}>{t(lang, noteValid ? "textarea.status" : "textarea.error")}</p>
+                <button type="button" onClick={handleAddMeal} disabled={!noteValid} className="button-primary">
+                  <Plus size={18} strokeWidth={1.8} aria-hidden="true" />{t(lang, "btn.eating")}
+                </button>
+                <p className="last-meal"><Clock3 size={13} aria-hidden="true" /><span>{t(lang, "last.meal")}<span className="font-medium text-text">{sinceLast}</span></span></p>
               </section>
 
-              <section className="rounded-[22px] border border-white/10 bg-[linear-gradient(180deg,rgba(4,10,22,0.98),rgba(2,6,23,0.98))] p-4 shadow-panel">
-                <div className="mb-3 text-[17px] font-semibold tracking-[-0.02em] text-text">{formatTodayFeedTitle(lang)}</div>
+              <section className="surface-card">
+                <div className="mb-5 flex items-center justify-between gap-2">
+                  <h2 className="text-[17px] font-semibold tracking-[-0.025em]">{formatTodayFeedTitle(lang)}</h2>
+                  {todayMeals.length ? <span className="flex h-7 min-w-7 items-center justify-center rounded-full bg-accentSoft px-2 text-xs font-semibold text-accent">{todayMeals.length}</span> : null}
+                </div>
                 {!todayMeals.length ? (
-                  <div className="py-2">
-                    <div className="text-sm font-semibold text-slate-100">{t(lang, "list.empty")}</div>
-                    <div className="mt-1 text-xs leading-5 text-muted">{t(lang, "list.emptyHint")}</div>
+                  <div className="empty-state">
+                    <span className="empty-mark" aria-hidden="true"><Salad size={26} strokeWidth={1.4} /></span>
+                    <p className="text-sm font-medium">{t(lang, "list.empty")}</p>
+                    <p className="mt-1.5 max-w-[28ch] text-xs leading-5 text-muted">{t(lang, "list.emptyHint")}</p>
                   </div>
                 ) : (
-                  <div className="space-y-3">
+                  <div>
                     {todayMeals.map((meal, index) => {
                       const prev = index === 0 ? allSorted[allSorted.findIndex((item) => item.id === meal.id) - 1] : todayMeals[index - 1];
                       return (
-                        <article key={meal.id} className="border-b border-slate-800 pb-3 last:border-b-0 last:pb-0">
+                        <article key={meal.id} className="meal-entry">
                           <div className="flex items-start justify-between gap-3">
                             <div className="min-w-0 flex-1">
                               <div className="flex flex-wrap items-center gap-2">
-                                <span className={`text-[15px] font-semibold ${meal.isSnack ? "text-amber-300" : "text-accent"}`}>{formatTimeHM(meal.ts, lang)}</span>
-                                {meal.isSnack ? <span className="inline-flex min-h-6 items-center rounded-full border border-amber-300/20 bg-amber-300/10 px-2.5 text-[11px] font-semibold text-amber-200">{t(lang, "meal.badgeSnack")}</span> : null}
+                                <span className={`meal-time ${meal.isSnack ? "text-snack" : ""}`}>{formatTimeHM(meal.ts, lang)}</span>
+                                {meal.isSnack ? <span className="snack-badge">{t(lang, "meal.badgeSnack")}</span> : null}
                               </div>
-                              <p className="mt-2 text-sm leading-6 text-slate-100">{meal.note || t(lang, "no.description")}</p>
-                              <p className="mt-2 text-xs text-muted">{prev ? t(lang, "interval.sincePrev", { value: formatInterval(meal.ts - prev.ts, lang) }) : t(lang, "interval.first")}</p>
+                              <p className="mt-2 break-words text-sm leading-6">{meal.note || t(lang, "no.description")}</p>
                             </div>
-                            <div className="flex shrink-0 gap-2">
-                              <button type="button" onClick={() => toggleSnack(meal.id)} aria-label={t(lang, "meal.badgeSnack")} className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-white/10 bg-slate-900/80 text-slate-200">
-                                <Cookie size={17} />
-                              </button>
-                            </div>
+                            <button type="button" onClick={() => toggleSnack(meal.id)} aria-label={t(lang, "meal.badgeSnack")} aria-pressed={meal.isSnack} className="icon-button"><Cookie size={18} strokeWidth={1.6} /></button>
                           </div>
-                          <div className="mt-3 flex justify-end gap-2">
-                            <button type="button" onClick={() => editMealTime(meal.id)} aria-label="Edit time" className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-white/10 bg-slate-900/80 text-slate-200">
-                              <Clock3 size={17} />
-                            </button>
-                            <button type="button" onClick={() => editMealNote(meal.id)} aria-label="Edit note" className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-white/10 bg-slate-900/80 text-slate-200">
-                              <Pencil size={17} />
-                            </button>
-                            <button type="button" onClick={() => deleteMeal(meal.id)} aria-label={t(lang, "confirm.ok")} className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-rose-400/20 bg-rose-400/10 text-rose-300">
-                              <Trash2 size={17} />
-                            </button>
+                          <p className="mt-2 text-[11px] leading-5 text-muted">{prev ? t(lang, "interval.sincePrev", { value: formatInterval(meal.ts - prev.ts, lang) }) : t(lang, "interval.first")}</p>
+                          <div className="mt-3 flex justify-end gap-1.5">
+                            <button type="button" onClick={() => editMealTime(meal.id)} aria-label={t(lang, "meal.editTime")} className="icon-button"><Clock3 size={16} /></button>
+                            <button type="button" onClick={() => editMealNote(meal.id)} aria-label={t(lang, "meal.editNote")} className="icon-button"><Pencil size={16} /></button>
+                            <button type="button" onClick={() => deleteMeal(meal.id)} aria-label={t(lang, "confirm.ok")} className="icon-button icon-button-danger"><Trash2 size={16} /></button>
                           </div>
                         </article>
                       );
@@ -425,14 +413,10 @@ function App() {
                   </div>
                 )}
                 {todayMeals.length ? (
-                  <div className="mt-4 border-t border-slate-800 pt-3">
-                    <div className="rounded-2xl border border-white/10 bg-slate-950/40 p-3">
-                      <div className="text-[11px] uppercase tracking-[0.1em] text-muted">{t(lang, "chatgpt.kicker")}</div>
-                      <button type="button" onClick={sendToChatGpt} className="mt-2 inline-flex min-h-11 w-full items-center justify-center rounded-2xl border border-white/10 bg-slate-900/60 px-4 text-sm font-semibold text-slate-200">
-                        {t(lang, "chatgpt.btn")}
-                      </button>
-                      <p className="mt-2 text-center text-[11px] leading-5 text-muted">{t(lang, "chatgpt.desc")}</p>
-                    </div>
+                  <div className="mt-5 rounded-[18px] bg-accentSoft/60 p-4">
+                    <div className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.1em] text-accent"><Sparkles size={12} aria-hidden="true" />{t(lang, "chatgpt.kicker")}</div>
+                    <button type="button" onClick={sendToChatGpt} className="button-secondary mt-3 w-full border-accent/15 text-accent">{t(lang, "chatgpt.btn")}<ArrowUpRight size={15} className="shrink-0" aria-hidden="true" /></button>
+                    <p className="mt-2 text-[11px] leading-5 text-muted">{t(lang, "chatgpt.desc")}</p>
                   </div>
                 ) : null}
               </section>
@@ -440,83 +424,52 @@ function App() {
           )}
 
           {view === "stats" && (
-            <div className="space-y-3">
-              <section className="rounded-[22px] border border-white/10 bg-panel p-4 shadow-panel">
-                <h2 className="text-[20px] font-bold tracking-[-0.02em] text-text">{t(lang, "period.stats")}</h2>
-                <div className="mt-3 grid grid-cols-2 gap-2 min-[390px]:grid-cols-4">
+            <div className="space-y-4">
+              <section className="surface-card">
+                <div className="flex items-center justify-between gap-3"><h2 className="section-title">{t(lang, "period.stats")}</h2><span className="section-icon" aria-hidden="true"><ChartNoAxesCombined size={18} strokeWidth={1.6} /></span></div>
+                <div className="period-selector" role="group" aria-label={t(lang, "period.stats")}>
                   {(["today", "7", "14", "21"] as PeriodKey[]).map((item) => (
-                    <button key={item} type="button" onClick={() => setPeriod(item)} className={`inline-flex min-h-11 h-11 w-full items-center justify-center rounded-full border px-4 text-sm font-semibold whitespace-nowrap ${period === item ? "border-transparent bg-slate-100 text-slate-950" : "border-slate-700 bg-slate-950/50 text-slate-300"}`}>
-                      {t(lang, `period.${item}` as never)}
-                    </button>
+                    <button key={item} type="button" onClick={() => setPeriod(item)} aria-pressed={period === item} aria-label={item === "today" ? t(lang, "period.today") : t(lang, "period.days", { count: item })} className="period-button">{t(lang, `period.${item}` as never)}</button>
                   ))}
                 </div>
-                <div className="mt-4 grid grid-cols-2 gap-3">
+                <div className="mt-4 grid grid-cols-2 gap-2.5">
                   {[
-                    { label: t(lang, "stat.meals"), value: periodSummary.meals },
-                    { label: t(lang, "stat.snacks"), value: periodSummary.snacks },
-                    { label: t(lang, "stat.sleep"), value: periodSummary.sleep },
-                    { label: t(lang, "stat.dayInterval"), value: periodSummary.interval }
+                    { label: t(lang, "stat.meals"), value: periodSummary.meals, icon: Utensils },
+                    { label: t(lang, "stat.snacks"), value: periodSummary.snacks, icon: Cookie },
+                    { label: t(lang, "stat.sleep"), value: periodSummary.sleep, icon: MoonStar },
+                    { label: t(lang, "stat.dayInterval"), value: periodSummary.interval, icon: Clock3 }
                   ].map((item) => {
                     const placeholder = item.value === t(lang, "stats.notEnoughData");
                     return (
-                      <div key={item.label} className="min-h-[88px] rounded-2xl border border-white/10 bg-white/[0.03] p-3">
-                        <div className="min-h-[40px] text-[10px] uppercase tracking-[0.08em] text-muted">{item.label}</div>
-                        <div className={`mt-2 font-semibold leading-tight ${placeholder ? "max-w-[11ch] text-[13px] text-slate-300" : "text-[22px] text-text"}`}>{item.value}</div>
+                      <div key={item.label} className="stat-tile">
+                        <item.icon size={18} strokeWidth={1.6} className="stat-icon" aria-hidden="true" />
+                        <div className={`break-words font-semibold leading-tight tracking-[-0.035em] ${placeholder ? "text-lg text-muted" : "text-[26px]"}`}>{item.value}</div>
+                        <div className="mt-2 text-[11px] leading-4 text-muted">{item.label}</div>
                       </div>
                     );
                   })}
                 </div>
-                <p className="mt-3 text-[11px] text-muted">{t(lang, "stats.retention")}</p>
+                <p className="mt-4 flex items-center gap-1.5 text-[11px] text-muted"><Clock3 size={12} aria-hidden="true" />{t(lang, "stats.retention")}</p>
               </section>
 
-              <section className="rounded-[22px] border border-white/10 bg-panel p-4 shadow-panel">
-                <h2 className="text-[20px] font-bold tracking-[-0.02em] text-text">{t(lang, "daily.breakdown")}</h2>
+              <section className="surface-card">
+                <h2 className="text-[17px] font-semibold tracking-[-0.025em]">{t(lang, "daily.breakdown")}</h2>
                 {!filteredStats.length ? (
-                  <div className="mt-3 rounded-2xl border border-dashed border-white/10 bg-slate-950/40 p-4">
-                    <div className="text-sm font-semibold text-slate-100">{t(lang, "stats.noPeriodData")}</div>
-                    <div className="mt-1 text-xs text-muted">{t(lang, "list.emptyHint")}</div>
-                  </div>
+                  <div className="empty-state"><span className="empty-mark" aria-hidden="true"><ChartNoAxesCombined size={24} strokeWidth={1.5} /></span><p className="text-sm font-medium">{t(lang, "stats.noPeriodData")}</p><p className="mt-1.5 text-xs leading-5 text-muted">{t(lang, "list.emptyHint")}</p></div>
                 ) : (
-                  <div className="mt-3 overflow-hidden rounded-2xl border border-white/10 bg-slate-950/40">
-                    <div className="max-h-[320px] overflow-y-auto">
-                      <div className="sticky top-0 z-10 bg-slate-950/40">
-                        <div className={`grid ${statsBreakdownGridClass} gap-2 border-b border-white/10 px-3 py-3 text-muted ${lang === "ru" ? "text-[8px] tracking-normal" : "text-[9px] uppercase tracking-[0.06em]"} sm:text-[11px] sm:uppercase sm:tracking-[0.12em]`}>
-                          <div className="pl-2">{t(lang, "table.date")}</div>
-                          <div className="min-w-0 text-center leading-tight">
-                            <span className="sm:hidden whitespace-nowrap">{t(lang, "table.mealsShort")}</span>
-                            <span className="hidden sm:inline">{t(lang, "table.meals")}</span>
-                          </div>
-                          <div className="min-w-0 text-center leading-tight">
-                            <span className="sm:hidden whitespace-nowrap">{t(lang, "table.snacksShort")}</span>
-                            <span className="hidden sm:inline">{t(lang, "table.snacks")}</span>
-                          </div>
-                          <div className="min-w-0 text-center leading-tight">
-                            <span className="sm:hidden whitespace-pre-line">{t(lang, "table.sleepShort")}</span>
-                            <span className="hidden sm:inline">{t(lang, "table.sleep")}</span>
-                          </div>
-                          <div className="min-w-0 text-center leading-tight">
-                            <span className="sm:hidden whitespace-pre-line">{t(lang, "table.dayIntervalShort")}</span>
-                            <span className="hidden sm:inline">{t(lang, "table.dayInterval")}</span>
-                          </div>
-                        </div>
+                  <div className="mt-4 max-h-[320px] overflow-auto rounded-2xl border border-line">
+                    <div className="min-w-[300px]">
+                      <div className={`sticky top-0 z-10 grid ${statsBreakdownGridClass} gap-1 border-b border-line bg-shell px-2 py-3 text-[10px] leading-4 text-muted`}>
+                        <div>{t(lang, "table.date")}</div><div className="text-center">{t(lang, "table.mealsShort")}</div><div className="text-center">{t(lang, "table.snacksShort")}</div><div className="whitespace-pre-line text-center">{t(lang, "table.sleepShort")}</div><div className="whitespace-pre-line text-center">{t(lang, "table.dayIntervalShort")}</div>
                       </div>
                       {filteredStats.map((day, index) => {
                         const mealsOk = goals.mealsPerDay == null || day.count === goals.mealsPerDay;
                         const snacksWithin = goals.maxSnacksPerDay == null || day.snacksCount <= goals.maxSnacksPerDay;
                         const goalHit = mealsOk && snacksWithin;
                         return (
-                          <button
-                            key={day.key}
-                            type="button"
-                            onClick={() => setDetailDay(day)}
-                            className={`w-full border-b px-3 py-3 text-left transition-colors ${goalHit ? "bg-accent/10 border-accent/20" : "bg-transparent border-white/10 hover:bg-white/5"} ${index === filteredStats.length - 1 ? "border-b-0" : ""}`}
-                          >
-                            <div className={`grid ${statsBreakdownGridClass} items-center gap-2 text-xs text-slate-100 sm:text-sm`}>
-                              <div className="pl-2 text-text">{formatDateDMY(day.ts, lang)}</div>
-                              <div className="min-w-0 text-center font-semibold">{day.count}</div>
-                              <div className="min-w-0 text-center font-semibold">{day.snacksCount}</div>
-                              <div className="min-w-0 text-center font-semibold leading-tight">{day.sleepInterval ? formatInterval(day.sleepInterval, lang) : "–"}</div>
-                              <div className="min-w-0 text-center font-semibold leading-tight">{formatMealIntervalStat(day.avgInterval, lang)}</div>
+                          <button key={day.key} type="button" onClick={() => setDetailDay(day)} className={`w-full border-b border-line px-2 py-3.5 text-left transition-colors ${goalHit ? "bg-accentSoft/70" : "bg-panel hover:bg-shell"} ${index === filteredStats.length - 1 ? "border-b-0" : ""}`}>
+                            <div className={`grid ${statsBreakdownGridClass} items-center gap-1 text-[11px] tabular-nums`}>
+                              <div className="font-medium">{formatDateDMY(day.ts, lang)}</div><div className="text-center font-semibold">{day.count}</div><div className="text-center font-semibold">{day.snacksCount}</div><div className="text-center leading-tight text-muted">{day.sleepInterval ? formatInterval(day.sleepInterval, lang) : "–"}</div><div className="text-center leading-tight text-muted">{formatMealIntervalStat(day.avgInterval, lang)}</div>
                             </div>
                           </button>
                         );
@@ -524,188 +477,136 @@ function App() {
                     </div>
                   </div>
                 )}
-                <div className="mt-4 border-t border-slate-800 pt-4">
-                  <div className="mb-2 text-[11px] uppercase tracking-[0.12em] text-muted">{t(lang, "data.storage")}</div>
-                  <button type="button" onClick={exportMeals} className="grid min-h-14 w-full grid-cols-[24px_minmax(0,1fr)] items-center gap-3 rounded-2xl border border-sky-400/15 bg-slate-950/60 px-4 text-left text-slate-100">
-                    <ArrowDownToLine size={18} className="text-sky-300" />
-                    <div>
-                      <div className="text-sm font-semibold">{t(lang, "export.btn")}</div>
-                      <div className="mt-1 text-xs leading-5 text-muted">{t(lang, "export.desc")}</div>
-                    </div>
-                  </button>
-                  <button type="button" onClick={resetHistory} className="mt-3 grid min-h-14 w-full grid-cols-[24px_minmax(0,1fr)] items-center gap-3 rounded-2xl border border-rose-400/15 bg-slate-950/60 px-4 text-left text-rose-200">
-                    <Trash2 size={18} className="text-rose-300" />
-                    <div>
-                      <div className="text-sm font-semibold">{t(lang, "reset.btn")}</div>
-                      <div className="mt-1 text-xs leading-5 text-muted">{t(lang, "reset.hint")}</div>
-                    </div>
-                  </button>
-                </div>
+              </section>
+
+              <section className="surface-card">
+                <h2 className="mb-4 text-[13px] font-semibold">{t(lang, "data.storage")}</h2>
+                <button type="button" onClick={exportMeals} className="data-action"><span className="section-icon"><ArrowDownToLine size={17} /></span><span><span className="block text-sm font-medium">{t(lang, "export.btn")}</span><span className="mt-1 block text-[11px] leading-5 text-muted">{t(lang, "export.desc")}</span></span><ChevronRight size={15} className="text-muted" aria-hidden="true" /></button>
+                <button type="button" onClick={resetHistory} className="data-action mt-2"><span className="section-icon bg-danger/5 text-danger"><Trash2 size={17} /></span><span><span className="block text-sm font-medium text-danger">{t(lang, "reset.btn")}</span><span className="mt-1 block text-[11px] leading-5 text-muted">{t(lang, "reset.hint")}</span></span><ChevronRight size={15} className="text-muted" aria-hidden="true" /></button>
               </section>
             </div>
           )}
 
           {view === "goals" && (
-            <section className="rounded-[22px] border border-white/10 bg-panel p-4 shadow-panel">
-              <h2 className="text-[20px] font-bold tracking-[-0.02em] text-text">{t(lang, "goals.title")}</h2>
-              <p className="mt-2 text-[13px] leading-6 text-muted">{t(lang, "goals.desc")}</p>
-
-              <div className="mt-5 space-y-4">
-                <GoalSingle
-                  lang={lang}
-                  title={t(lang, "goals.mealsLabel")}
-                  hint={t(lang, "goals.mealsHint")}
-                  value={goalDraft.meals}
-                  onStep={(delta) => stepGoal("meals", delta, 0, 12)}
-                />
-                <GoalSingle
-                  lang={lang}
-                  title={t(lang, "goals.snacksLabel")}
-                  hint={t(lang, "goals.snacksHint")}
-                  value={goalDraft.maxSnacks}
-                  onStep={(delta) => stepGoal("maxSnacks", delta, 0, 12)}
-                />
-                <div className="rounded-2xl border border-white/10 bg-slate-950/40 p-4">
-                  <div className="text-[15px] font-semibold text-text">{t(lang, "goals.routineTitle")}</div>
+            <section className="surface-card">
+              <div className="flex items-center justify-between gap-3"><h2 className="section-title">{t(lang, "goals.title")}</h2><span className="section-icon" aria-hidden="true"><Target size={18} strokeWidth={1.6} /></span></div>
+              <p className="mt-3 text-[13px] leading-6 text-muted">{t(lang, "goals.desc")}</p>
+              <div className="mt-5 space-y-3">
+                <GoalSingle lang={lang} title={t(lang, "goals.mealsLabel")} hint={t(lang, "goals.mealsHint")} value={goalDraft.meals} onStep={(delta) => stepGoal("meals", delta, 0, 12)} />
+                <GoalSingle lang={lang} title={t(lang, "goals.snacksLabel")} hint={t(lang, "goals.snacksHint")} value={goalDraft.maxSnacks} onStep={(delta) => stepGoal("maxSnacks", delta, 0, 12)} />
+                <div className="rounded-[20px] bg-accentSoft/60 p-4">
+                  <div className="flex items-center gap-2 text-[14px] font-semibold"><Clock3 size={16} className="text-accent" aria-hidden="true" />{t(lang, "goals.routineTitle")}</div>
                   {routineData.days >= 3 ? (
                     <>
-                      <div className="mt-4 grid gap-3 sm:grid-cols-2">
-                        <div className="rounded-2xl border border-white/10 bg-slate-950/50 p-4">
-                          <div className="text-[11px] uppercase tracking-[0.08em] text-muted">{t(lang, "table.sleep")}</div>
-                          <div className="mt-2 text-[22px] font-semibold text-text">{formatInterval(routineData.medianSleepInterval, lang)}</div>
-                        </div>
-                        <div className="rounded-2xl border border-white/10 bg-slate-950/50 p-4">
-                          <div className="text-[11px] uppercase tracking-[0.08em] text-muted">{t(lang, "stat.dayInterval")}</div>
-                          <div className="mt-2 text-[22px] font-semibold text-text">{formatInterval(routineData.medianDayInterval, lang)}</div>
-                        </div>
+                      <div className="mt-4 grid grid-cols-2 gap-3">
+                        <div className="rounded-2xl bg-panel p-3"><div className="text-[11px] leading-5 text-muted">{t(lang, "table.sleep")}</div><div className="mt-2 text-[22px] font-semibold tracking-[-0.03em]">{formatInterval(routineData.medianSleepInterval, lang)}</div></div>
+                        <div className="rounded-2xl bg-panel p-3"><div className="text-[11px] leading-5 text-muted">{t(lang, "stat.dayInterval")}</div><div className="mt-2 text-[22px] font-semibold tracking-[-0.03em]">{formatInterval(routineData.medianDayInterval, lang)}</div></div>
                       </div>
-                      <div className="mt-3 text-xs leading-5 text-muted">{t(lang, "goals.routineInfo")}</div>
-                      <div className="mt-2 rounded-2xl border border-slate-800 bg-slate-950/40 px-3 py-3 text-xs text-muted">{t(lang, "goals.routineSubtitle", { count: routineData.days })}</div>
+                      <p className="mt-3 text-[11px] leading-5 text-muted">{t(lang, "goals.routineInfo")}</p>
+                      <p className="mt-1 text-[11px] leading-5 text-muted">{t(lang, "goals.routineSubtitle", { count: routineData.days })}</p>
                     </>
                   ) : (
-                    <>
-                      <div className="mt-4 rounded-2xl border border-white/10 bg-slate-950/50 p-4">
-                        <div className="text-sm font-semibold text-text">{t(lang, "goals.collectingTitle")}</div>
-                        <div className="mt-2 text-xs leading-5 text-muted">{t(lang, "goals.collectingHint")}</div>
-                        <div className="mt-3 rounded-2xl border border-white/10 bg-slate-950/60 px-3 py-3 text-sm text-slate-100">{t(lang, "goals.collectingProgress", { count: routineData.days })}</div>
-                      </div>
-                    </>
+                    <div className="mt-4">
+                      <p className="text-sm font-medium">{t(lang, "goals.collectingTitle")}</p><p className="mt-2 text-xs leading-5 text-muted">{t(lang, "goals.collectingHint")}</p>
+                      <div className="mt-4 flex gap-1.5" aria-hidden="true">{[0, 1, 2].map((day) => <span key={day} className={`h-1 flex-1 rounded-full ${day < routineData.days ? "bg-accent" : "bg-accent/15"}`} />)}</div>
+                      <p className="mt-2 text-[11px] text-accent">{t(lang, "goals.collectingProgress", { count: routineData.days })}</p>
+                    </div>
                   )}
                 </div>
               </div>
-
-              <button type="button" disabled={!goalDirty} onClick={saveGoalChanges} className="mt-6 inline-flex min-h-[52px] w-full items-center justify-center rounded-[18px] bg-[linear-gradient(180deg,#2ed184_0%,#25c97a_100%)] px-5 text-sm font-semibold text-[#03210f] shadow-[0_8px_24px_rgba(45,209,132,0.18)] disabled:cursor-not-allowed disabled:bg-[linear-gradient(180deg,rgba(45,209,132,0.35),rgba(37,201,122,0.28))] disabled:text-[#b9d7c8] disabled:shadow-none disabled:opacity-100">
-                {t(lang, "goals.save")}
-              </button>
-              <p className="mt-3 text-xs text-muted">{goalDirty ? t(lang, "goals.statusDirty") : t(lang, "goals.statusIdle")}</p>
+              <button type="button" disabled={!goalDirty} onClick={saveGoalChanges} className="button-primary mt-5">{t(lang, "goals.save")}</button>
+              <p className="mt-3 text-[11px] leading-5 text-muted" role="status">{goalDirty ? t(lang, "goals.statusDirty") : t(lang, "goals.statusIdle")}</p>
             </section>
           )}
         </main>
 
-        <footer className="mt-12 border-t border-white/10 pt-3 text-[10px] text-muted sm:mt-auto">
-          <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-slate-300">
-            <a className="inline-flex min-h-11 items-center underline-offset-4 hover:underline" href="./support.html">Support</a>
-            <span className="text-slate-600">·</span>
-            <a className="inline-flex min-h-11 items-center underline-offset-4 hover:underline" href="./privacy.html">Privacy</a>
-            <span className="text-slate-600">·</span>
-            <button type="button" onClick={() => setShowInstallHelp(true)} className="inline-flex min-h-11 items-center underline-offset-4 hover:underline">{t(lang, "footer.install")}</button>
+        <footer className="app-footer">
+          <div className="flex flex-wrap items-center justify-center gap-x-4">
+            <a className="footer-link" href="./support.html">Support</a><a className="footer-link" href="./privacy.html">Privacy</a><button type="button" onClick={() => setShowInstallHelp(true)} className="footer-link">{t(lang, "footer.install")}</button>
           </div>
         </footer>
       </div>
 
       {detailDay ? (
-        <Overlay onClose={() => setDetailDay(null)} title={formatDateDMY(detailDay.ts, lang)}>
+        <Overlay onClose={() => setDetailDay(null)} title={formatDateDMY(detailDay.ts, lang)} closeLabel={t(lang, "dialog.close")}>
           {allSorted.filter((meal) => getDayKey(meal.ts) === detailDay.key).map((meal, index, list) => (
-            <article key={meal.id} className="border-b border-slate-800 py-3 last:border-b-0">
-              <div className="flex items-center gap-2">
-                <span className={`text-sm font-semibold ${meal.isSnack ? "text-amber-300" : "text-accent"}`}>{formatTimeHM(meal.ts, lang)}</span>
-                {meal.isSnack ? <span className="rounded-full border border-amber-300/20 bg-amber-300/10 px-2 py-1 text-[11px] font-semibold text-amber-200">{t(lang, "meal.badgeSnack")}</span> : null}
-              </div>
-              <p className="mt-2 text-sm leading-6 text-slate-100">{meal.note || t(lang, "no.description")}</p>
-              <p className="mt-2 text-xs text-muted">{index === 0 ? t(lang, "interval.first") : t(lang, "interval.sincePrev", { value: formatInterval(meal.ts - list[index - 1].ts, lang) })}</p>
+            <article key={meal.id} className="meal-entry">
+              <div className="flex items-center gap-2"><span className={`meal-time ${meal.isSnack ? "text-snack" : ""}`}>{formatTimeHM(meal.ts, lang)}</span>{meal.isSnack ? <span className="snack-badge">{t(lang, "meal.badgeSnack")}</span> : null}</div>
+              <p className="mt-2 break-words text-sm leading-6">{meal.note || t(lang, "no.description")}</p><p className="mt-2 text-xs leading-5 text-muted">{index === 0 ? t(lang, "interval.first") : t(lang, "interval.sincePrev", { value: formatInterval(meal.ts - list[index - 1].ts, lang) })}</p>
             </article>
           ))}
         </Overlay>
       ) : null}
-
       {showInstallHelp ? (
-        <Overlay onClose={closeInstallHelp} title={t(lang, "welcome.notice.title")}>
-          <p className="text-sm leading-6 text-muted">{t(lang, "welcome.notice.body")}</p>
-          <button type="button" onClick={closeInstallHelp} className="mt-5 inline-flex min-h-11 w-full items-center justify-center rounded-2xl bg-accent px-4 text-sm font-semibold text-[#03210f]">
-            {t(lang, "welcome.notice.ok")}
-          </button>
+        <Overlay onClose={closeInstallHelp} title={t(lang, "welcome.notice.title")} closeLabel={t(lang, "dialog.close")}>
+          <p className="text-sm leading-6 text-muted">{t(lang, "welcome.notice.body")}</p><button type="button" onClick={closeInstallHelp} className="button-primary mt-5">{t(lang, "welcome.notice.ok")}</button>
         </Overlay>
       ) : null}
-
-      {showUpdateNotice ? (
-        <Overlay onClose={() => { markUpdateNoticeSeen(CURRENT_UPDATE_NOTICE_VERSION); setShowUpdateNotice(false); }} title={t(lang, "update.notice.title")}>
-          <p className="text-sm leading-6 text-muted">{t(lang, "update.notice.body")}</p>
-          <button type="button" onClick={() => { markUpdateNoticeSeen(CURRENT_UPDATE_NOTICE_VERSION); setShowUpdateNotice(false); }} className="mt-5 inline-flex min-h-11 w-full items-center justify-center rounded-2xl bg-accent px-4 text-sm font-semibold text-[#03210f]">
-            {t(lang, "update.notice.ok")}
-          </button>
+      {showUpdateNotice && !showInstallHelp ? (
+        <Overlay onClose={() => { markUpdateNoticeSeen(CURRENT_UPDATE_NOTICE_VERSION); setShowUpdateNotice(false); }} title={t(lang, "update.notice.title")} closeLabel={t(lang, "dialog.close")}>
+          <p className="text-sm leading-6 text-muted">{t(lang, "update.notice.body")}</p><button type="button" onClick={() => { markUpdateNoticeSeen(CURRENT_UPDATE_NOTICE_VERSION); setShowUpdateNotice(false); }} className="button-primary mt-5">{t(lang, "update.notice.ok")}</button>
         </Overlay>
       ) : null}
-
       {confirmState ? (
-        <Overlay onClose={() => setConfirmState(null)} title={confirmState.title ?? ""}>
+        <Overlay onClose={() => setConfirmState(null)} title={confirmState.title ?? ""} closeLabel={t(lang, "dialog.close")}>
           <p className="text-sm leading-6 text-muted">{confirmState.body}</p>
-          <div className="mt-5 flex gap-3">
-            <button type="button" onClick={() => setConfirmState(null)} className="min-h-11 flex-1 rounded-2xl border border-white/10 bg-slate-900/80 px-4 text-sm font-semibold text-slate-200">
-              {t(lang, "prompt.cancel")}
-            </button>
-            <button type="button" onClick={confirmState.onConfirm} className={`min-h-11 flex-1 rounded-2xl px-4 text-sm font-semibold ${confirmState.danger ? "bg-rose-500 text-white" : "bg-accent text-[#03210f]"}`}>
-              {confirmState.confirmText ?? t(lang, "confirm.ok")}
-            </button>
-          </div>
+          <div className="mt-5 flex gap-3"><button type="button" onClick={() => setConfirmState(null)} className="button-secondary flex-1">{t(lang, "prompt.cancel")}</button><button type="button" onClick={confirmState.onConfirm} className={`min-h-11 flex-1 rounded-xl px-4 text-sm font-semibold text-white ${confirmState.danger ? "bg-danger hover:bg-[#9f3b47]" : "bg-accent"}`}>{confirmState.confirmText ?? t(lang, "confirm.ok")}</button></div>
         </Overlay>
       ) : null}
-
-      {toast ? (
-        <div className="fixed bottom-5 left-1/2 z-50 w-[min(320px,calc(100vw-28px))] -translate-x-1/2 rounded-2xl border border-white/10 bg-slate-900/95 px-4 py-3 shadow-panel backdrop-blur">
-          <div className="text-sm font-semibold text-slate-100">{toast.title}</div>
-          {toast.text ? <div className="mt-1 text-xs text-muted">{toast.text}</div> : null}
-        </div>
-      ) : null}
+      {toast ? <div role="status" className="fixed bottom-5 left-1/2 z-50 w-[min(320px,calc(100vw-28px))] -translate-x-1/2 rounded-2xl border border-line bg-panel px-4 py-3 shadow-shell"><p className="text-sm font-semibold">{toast.title}</p>{toast.text ? <p className="mt-1 text-xs text-muted">{toast.text}</p> : null}</div> : null}
     </div>
   );
 }
 
-function GoalSingle(props: {
-  lang: Lang;
-  title: string;
-  hint: string;
-  value: string;
-  onStep: (delta: number) => void;
-}) {
+function GoalSingle(props: { lang: Lang; title: string; hint: string; value: string; onStep: (delta: number) => void; }) {
   return (
-    <div className="rounded-2xl border border-white/10 bg-slate-950/40 p-4">
-      <div className="text-[15px] font-semibold text-text">{props.title}</div>
-      <div className="mt-3 max-w-[180px]">
-        <StepperValue value={props.value} onStep={props.onStep} />
-      </div>
-      <div className="mt-3 text-xs leading-5 text-muted">{props.hint}</div>
+    <div className="goal-card">
+      <div className="flex items-center justify-between gap-3"><h3 className="text-sm font-medium">{props.title}</h3><div className="w-[152px] shrink-0"><StepperValue {...props} /></div></div>
+      <p className="mt-3 text-xs leading-5 text-muted">{props.hint}</p>
     </div>
   );
 }
 
-function StepperValue(props: { value: string; suffix?: string; onStep: (delta: number) => void; }) {
+function StepperValue(props: { lang: Lang; title: string; value: string; onStep: (delta: number) => void; }) {
   return (
-    <div className="grid grid-cols-[44px_minmax(0,1fr)_44px] items-center gap-2">
-      <button type="button" onClick={() => props.onStep(-1)} className="inline-flex h-11 w-11 items-center justify-center rounded-xl border border-white/10 bg-slate-900/80 text-lg font-semibold text-slate-200">−</button>
-      <div className="inline-flex min-h-11 items-center justify-center rounded-xl border border-white/10 bg-slate-950/70 px-3 text-center text-sm font-semibold text-text">
-        {props.value === "" ? "—" : props.value}{props.value && props.suffix ? ` ${props.suffix}` : ""}
-      </div>
-      <button type="button" onClick={() => props.onStep(1)} className="inline-flex h-11 w-11 items-center justify-center rounded-xl border border-white/10 bg-slate-900/80 text-lg font-semibold text-slate-200">+</button>
+    <div className="stepper">
+      <button type="button" onClick={() => props.onStep(-1)} aria-label={`${t(props.lang, "goals.decrease")}: ${props.title}`} className="icon-button text-lg">−</button>
+      <output className="stepper-value" aria-label={props.title}>{props.value === "" ? "—" : props.value}</output>
+      <button type="button" onClick={() => props.onStep(1)} aria-label={`${t(props.lang, "goals.increase")}: ${props.title}`} className="icon-button text-lg">+</button>
     </div>
   );
 }
 
-function Overlay(props: { title: string; children: ReactNode; onClose: () => void; }) {
+function Overlay(props: { title: string; closeLabel: string; children: ReactNode; onClose: () => void; }) {
+  const titleId = useId();
+  const dialogRef = useRef<HTMLDivElement>(null);
+  const closeRef = useRef(props.onClose);
+  closeRef.current = props.onClose;
+
+  useEffect(() => {
+    const previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    dialogRef.current?.focus();
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") closeRef.current();
+      if (event.key !== "Tab") return;
+      const focusable = dialogRef.current?.querySelectorAll<HTMLElement>('button:not([disabled]), a[href], input, textarea, [tabindex="0"]');
+      if (!focusable?.length) return;
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      if (event.shiftKey && (document.activeElement === first || document.activeElement === dialogRef.current)) { event.preventDefault(); last.focus(); }
+      else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
+    }
+    document.addEventListener("keydown", handleKeyDown);
+    return () => { document.body.style.overflow = previousOverflow; document.removeEventListener("keydown", handleKeyDown); previousFocus?.focus(); };
+  }, []);
+
   return (
-    <div className="fixed inset-0 z-40 flex items-end justify-center bg-slate-950/70 p-4 backdrop-blur sm:items-center" onClick={props.onClose}>
-      <div className="w-full max-w-[420px] rounded-[24px] border border-white/10 bg-panel p-5 shadow-shell" onClick={(event) => event.stopPropagation()}>
-        <div className="text-[18px] font-bold text-text">{props.title}</div>
-        <div className="mt-3">{props.children}</div>
+    <div className="overlay-backdrop" onClick={props.onClose}>
+      <div ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby={titleId} tabIndex={-1} className="overlay-card outline-none" onClick={(event) => event.stopPropagation()}>
+        <div className="flex items-center justify-between gap-3"><h2 id={titleId} className="text-lg font-semibold tracking-[-0.025em]">{props.title}</h2><button type="button" onClick={props.onClose} aria-label={props.closeLabel} className="icon-button shrink-0"><X size={18} /></button></div>
+        <div className="mt-4">{props.children}</div>
       </div>
     </div>
   );

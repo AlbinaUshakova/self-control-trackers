@@ -1,5 +1,14 @@
 # Version Notes
 
+## 2026-12-07
+
+- Refreshed Today, Stats, and Goals with warm light surfaces and a plum accent.
+- Added consistent card, button, empty-state, snack badge, and dialog styles.
+- Kept existing meal and goal storage keys, data formats, calculations, and retention unchanged.
+- Added keyboard tab navigation, localized action labels, and dialog focus handling.
+- Matched the PWA theme color to the new app shell and bumped the offline cache version.
+- Production build and TypeScript checks pass. Responsive browser QA runs on the Vercel preview before release.
+
 ## 2026-08-04
 
 - Added public support and privacy pages.
