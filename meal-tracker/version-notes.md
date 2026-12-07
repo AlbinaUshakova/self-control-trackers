@@ -3,6 +3,8 @@
 ## 2026-12-07
 
 - Refreshed Today, Stats, and Goals with warm light surfaces and a plum accent.
+- Matched support and privacy pages, contact links, and footer actions to the same theme; localized footer labels.
+- Removed repeated input hints and shortened goals and export copy.
 - Added consistent card, button, empty-state, snack badge, and dialog styles.
 - Kept existing meal and goal storage keys, data formats, calculations, and retention unchanged.
 - Added keyboard tab navigation, localized action labels, and dialog focus handling.

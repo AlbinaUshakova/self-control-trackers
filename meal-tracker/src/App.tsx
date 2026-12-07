@@ -525,7 +525,7 @@ function App() {
 
         <footer className="app-footer">
           <div className="flex flex-wrap items-center justify-center gap-x-4">
-            <a className="footer-link" href="./support.html">Support</a><a className="footer-link" href="./privacy.html">Privacy</a><button type="button" onClick={() => setShowInstallHelp(true)} className="footer-link">{t(lang, "footer.install")}</button>
+            <a className="footer-link" href="./support.html">{t(lang, "footer.support")}</a><a className="footer-link" href="./privacy.html">{t(lang, "footer.privacy")}</a><button type="button" onClick={() => setShowInstallHelp(true)} className="footer-link">{t(lang, "footer.install")}</button>
           </div>
         </footer>
       </div>
