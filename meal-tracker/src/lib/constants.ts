@@ -8,6 +8,7 @@ export const STORAGE_KEY_UPDATE_NOTICE_VERSION = "meal_tracker_update_notice_ver
 export const CURRENT_UPDATE_NOTICE_VERSION = "2026-08-04";
 export const RETENTION_DAYS = 21;
 export const MEAL_NOTE_MAX_LENGTH = 220;
+export const CHATGPT_TEMPORARY_CHAT_URL = "https://chatgpt.com/?temporary-chat=true";
 
 export const DEFAULT_GOALS: GoalsState = {
   mealsPerDay: 3,

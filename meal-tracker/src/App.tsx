@@ -12,13 +12,12 @@ import {
   Pencil,
   Plus,
   Salad,
-  Sparkles,
   Target,
   Trash2,
   Utensils,
   X
 } from "lucide-react";
-import { CURRENT_UPDATE_NOTICE_VERSION, MEAL_NOTE_MAX_LENGTH } from "./lib/constants";
+import { CHATGPT_TEMPORARY_CHAT_URL, CURRENT_UPDATE_NOTICE_VERSION, MEAL_NOTE_MAX_LENGTH } from "./lib/constants";
 import { computeDailyStats, formatDateDMY, formatInterval, formatMealIntervalStat, formatNumberPerDay, formatTimeHM, formatTodayFeedTitle, getAllMealsSorted, getDayKey, getTodayMeals, pruneOldMeals, roundToHalfHour } from "./lib/date";
 import { t } from "./lib/i18n";
 import { isWelcomeSeen, loadGoals, loadLang, loadMeals, markUpdateNoticeSeen, markWelcomeSeen, saveGoals, saveLang, saveMeals, shouldShowUpdateNotice } from "./lib/storage";
@@ -73,8 +72,8 @@ function getRoutineData(stats: DailyStats[]) {
 
 function buildNutritionPrompt(lang: Lang, foodLog: string) {
   const instruction = lang === "ru"
-    ? "Оцени примерные КБЖУ за день. Формат: Калории, Белки, Жиры, Углеводы. Если данных мало для точности, добавь до 3 пунктов: что уточнять. Не повторяй список, не считай по продуктам, не давай общих советов."
-    : "Estimate daily macros. Format: Calories, Protein, Fat, Carbs. If details are missing, add up to 3 points: what to clarify. Don't repeat the list, don't break it down by item, and don't give general nutrition advice.";
+    ? "Оцени КБЖУ за день одной строкой: ≈ккал · Б/Ж/У (г). Без разбивки по продуктам. Если порции неизвестны — диапазон и одно уточнение. Затем 1–2 коротких совета по этому рациону."
+    : "Estimate daily totals in one line: ≈kcal · P/F/C (g). No item breakdown. If portions are unknown, give ranges and ask one question. Then 1–2 brief suggestions based on this food log.";
 
   return `${instruction}\n\n${foodLog}`;
 }
@@ -97,6 +96,10 @@ function App() {
     meals: goals.mealsPerDay == null ? "" : String(goals.mealsPerDay),
     maxSnacks: goals.maxSnacksPerDay == null ? "" : String(goals.maxSnacksPerDay)
   });
+
+  useEffect(() => {
+    window.scrollTo({ top: 0, behavior: "auto" });
+  }, [view]);
 
   useEffect(() => {
     saveLang(lang);
@@ -294,7 +297,7 @@ function App() {
   function sendToChatGpt() {
     if (!todayMeals.length) {
       window.alert(t(lang, "chatgpt.noData"));
-      return;
+      return false;
     }
     const foodLog = todayMeals
       .map((meal) => meal.note.trim())
@@ -302,15 +305,19 @@ function App() {
       .join("\n");
     if (!foodLog) {
       window.alert(t(lang, "chatgpt.noData"));
-      return;
+      return false;
     }
     const prompt = buildNutritionPrompt(lang, foodLog);
-    navigator.clipboard?.writeText(prompt).then(() => {
+    if (!navigator.clipboard) {
+      window.alert(t(lang, "chatgpt.copyError"));
+      return false;
+    }
+    navigator.clipboard.writeText(prompt).then(() => {
       setToast({ title: t(lang, "chatgpt.toastTitle"), text: t(lang, "chatgpt.toastText") });
-      window.open("https://chatgpt.com/", "_blank", "noopener");
     }).catch(() => {
       window.alert(t(lang, "chatgpt.copyError"));
     });
+    return true;
   }
 
   function closeInstallHelp() {
@@ -323,7 +330,7 @@ function App() {
       <div className="app-frame">
         <header className="app-header">
           <div className="flex min-w-0 items-center gap-3">
-            <div className="brand-mark" aria-hidden="true"><Salad size={23} strokeWidth={1.6} /></div>
+            <img src="/icons/icon-120.png?v=20261207" width={44} height={44} className="brand-mark" alt="" />
             <div>
               <h1 className="text-[28px] font-semibold leading-none tracking-[-0.055em]">EatLog<span className="text-accent">.</span></h1>
               <p className="mt-1 text-[11px] leading-none text-muted">{t(lang, "brand.kicker")}</p>
@@ -365,10 +372,10 @@ function App() {
                   <h2 className="section-title">{t(lang, "h.newMeal")}</h2>
                   <span className="section-icon" aria-hidden="true"><Utensils size={18} strokeWidth={1.6} /></span>
                 </div>
-                <label htmlFor="mealNote" className="mb-2.5 block text-[13px] font-medium">{t(lang, "textarea.label")}</label>
-                <textarea id="mealNote" value={mealNote} onChange={(event) => setMealNote(event.target.value)} placeholder={t(lang, "textarea.placeholder")} aria-invalid={!noteValid} aria-describedby="mealNoteHint" className="field min-h-[112px]" />
-                <p id="mealNoteHint" className={`mb-4 mt-2 text-[11px] leading-5 ${noteValid ? "text-muted" : "text-danger"}`}>{t(lang, noteValid ? "textarea.status" : "textarea.error")}</p>
-                <button type="button" onClick={handleAddMeal} disabled={!noteValid} className="button-primary">
+                <label htmlFor="mealNote" className="sr-only">{t(lang, "textarea.label")}</label>
+                <textarea id="mealNote" value={mealNote} onChange={(event) => setMealNote(event.target.value)} placeholder={t(lang, "textarea.placeholder")} aria-invalid={!noteValid} aria-describedby={noteValid ? undefined : "mealNoteHint"} className="field min-h-[112px]" />
+                {!noteValid ? <p id="mealNoteHint" className="mt-2 text-[11px] leading-5 text-danger">{t(lang, "textarea.error")}</p> : null}
+                <button type="button" onClick={handleAddMeal} disabled={!noteValid} className="button-primary mt-4">
                   <Plus size={18} strokeWidth={1.8} aria-hidden="true" />{t(lang, "btn.eating")}
                 </button>
                 <p className="last-meal"><Clock3 size={13} aria-hidden="true" /><span>{t(lang, "last.meal")}<span className="font-medium text-text">{sinceLast}</span></span></p>
@@ -383,7 +390,6 @@ function App() {
                   <div className="empty-state">
                     <span className="empty-mark" aria-hidden="true"><Salad size={26} strokeWidth={1.4} /></span>
                     <p className="text-sm font-medium">{t(lang, "list.empty")}</p>
-                    <p className="mt-1.5 max-w-[28ch] text-xs leading-5 text-muted">{t(lang, "list.emptyHint")}</p>
                   </div>
                 ) : (
                   <div>
@@ -414,8 +420,7 @@ function App() {
                 )}
                 {todayMeals.length ? (
                   <div className="mt-5 rounded-[18px] bg-accentSoft/60 p-4">
-                    <div className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.1em] text-accent"><Sparkles size={12} aria-hidden="true" />{t(lang, "chatgpt.kicker")}</div>
-                    <button type="button" onClick={sendToChatGpt} className="button-secondary mt-3 w-full border-accent/15 text-accent">{t(lang, "chatgpt.btn")}<ArrowUpRight size={15} className="shrink-0" aria-hidden="true" /></button>
+                    <a href={CHATGPT_TEMPORARY_CHAT_URL} target="_blank" rel="noopener noreferrer" onClick={(event) => { if (!sendToChatGpt()) event.preventDefault(); }} className="button-secondary w-full border-accent/15 text-accent">{t(lang, "chatgpt.btn")}<ArrowUpRight size={15} className="shrink-0" aria-hidden="true" /></a>
                     <p className="mt-2 text-[11px] leading-5 text-muted">{t(lang, "chatgpt.desc")}</p>
                   </div>
                 ) : null}
@@ -455,7 +460,7 @@ function App() {
               <section className="surface-card">
                 <h2 className="text-[17px] font-semibold tracking-[-0.025em]">{t(lang, "daily.breakdown")}</h2>
                 {!filteredStats.length ? (
-                  <div className="empty-state"><span className="empty-mark" aria-hidden="true"><ChartNoAxesCombined size={24} strokeWidth={1.5} /></span><p className="text-sm font-medium">{t(lang, "stats.noPeriodData")}</p><p className="mt-1.5 text-xs leading-5 text-muted">{t(lang, "list.emptyHint")}</p></div>
+                  <p className="py-5 text-sm text-muted">{t(lang, "stats.noPeriodData")}</p>
                 ) : (
                   <div className="mt-4 max-h-[320px] overflow-auto rounded-2xl border border-line">
                     <div className="min-w-[300px]">
@@ -490,7 +495,6 @@ function App() {
           {view === "goals" && (
             <section className="surface-card">
               <div className="flex items-center justify-between gap-3"><h2 className="section-title">{t(lang, "goals.title")}</h2><span className="section-icon" aria-hidden="true"><Target size={18} strokeWidth={1.6} /></span></div>
-              <p className="mt-3 text-[13px] leading-6 text-muted">{t(lang, "goals.desc")}</p>
               <div className="mt-5 space-y-3">
                 <GoalSingle lang={lang} title={t(lang, "goals.mealsLabel")} hint={t(lang, "goals.mealsHint")} value={goalDraft.meals} onStep={(delta) => stepGoal("meals", delta, 0, 12)} />
                 <GoalSingle lang={lang} title={t(lang, "goals.snacksLabel")} hint={t(lang, "goals.snacksHint")} value={goalDraft.maxSnacks} onStep={(delta) => stepGoal("maxSnacks", delta, 0, 12)} />
@@ -502,12 +506,11 @@ function App() {
                         <div className="rounded-2xl bg-panel p-3"><div className="text-[11px] leading-5 text-muted">{t(lang, "table.sleep")}</div><div className="mt-2 text-[22px] font-semibold tracking-[-0.03em]">{formatInterval(routineData.medianSleepInterval, lang)}</div></div>
                         <div className="rounded-2xl bg-panel p-3"><div className="text-[11px] leading-5 text-muted">{t(lang, "stat.dayInterval")}</div><div className="mt-2 text-[22px] font-semibold tracking-[-0.03em]">{formatInterval(routineData.medianDayInterval, lang)}</div></div>
                       </div>
-                      <p className="mt-3 text-[11px] leading-5 text-muted">{t(lang, "goals.routineInfo")}</p>
-                      <p className="mt-1 text-[11px] leading-5 text-muted">{t(lang, "goals.routineSubtitle", { count: routineData.days })}</p>
+                      <p className="mt-3 text-[11px] leading-5 text-muted">{t(lang, "goals.routineSubtitle", { count: routineData.days })}</p>
                     </>
                   ) : (
                     <div className="mt-4">
-                      <p className="text-sm font-medium">{t(lang, "goals.collectingTitle")}</p><p className="mt-2 text-xs leading-5 text-muted">{t(lang, "goals.collectingHint")}</p>
+                      <p className="text-xs leading-5 text-muted">{t(lang, "goals.collectingHint")}</p>
                       <div className="mt-4 flex gap-1.5" aria-hidden="true">{[0, 1, 2].map((day) => <span key={day} className={`h-1 flex-1 rounded-full ${day < routineData.days ? "bg-accent" : "bg-accent/15"}`} />)}</div>
                       <p className="mt-2 text-[11px] text-accent">{t(lang, "goals.collectingProgress", { count: routineData.days })}</p>
                     </div>
@@ -515,7 +518,7 @@ function App() {
                 </div>
               </div>
               <button type="button" disabled={!goalDirty} onClick={saveGoalChanges} className="button-primary mt-5">{t(lang, "goals.save")}</button>
-              <p className="mt-3 text-[11px] leading-5 text-muted" role="status">{goalDirty ? t(lang, "goals.statusDirty") : t(lang, "goals.statusIdle")}</p>
+              {goalDirty ? <p className="mt-3 text-[11px] leading-5 text-muted" role="status">{t(lang, "goals.statusDirty")}</p> : null}
             </section>
           )}
         </main>
@@ -562,7 +565,7 @@ function GoalSingle(props: { lang: Lang; title: string; hint: string; value: str
   return (
     <div className="goal-card">
       <div className="flex items-center justify-between gap-3"><h3 className="text-sm font-medium">{props.title}</h3><div className="w-[152px] shrink-0"><StepperValue {...props} /></div></div>
-      <p className="mt-3 text-xs leading-5 text-muted">{props.hint}</p>
+      {props.hint ? <p className="mt-3 text-xs leading-5 text-muted">{props.hint}</p> : null}
     </div>
   );
 }

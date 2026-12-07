@@ -6,6 +6,8 @@
 - Added consistent card, button, empty-state, snack badge, and dialog styles.
 - Kept existing meal and goal storage keys, data formats, calculations, and retention unchanged.
 - Added keyboard tab navigation, localized action labels, and dialog focus handling.
+- Replaced the illustrated avatar icon with a clear plate-and-cutlery mark across web/PWA sizes.
+- The macro-analysis link now opens a temporary ChatGPT chat and copies a shorter bilingual prompt requesting daily totals and up to two suggestions.
 - Matched the PWA theme color to the new app shell and bumped the offline cache version.
 - Production build and TypeScript checks pass. Responsive browser QA runs on the Vercel preview before release.
 
