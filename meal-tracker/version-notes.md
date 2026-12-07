@@ -11,7 +11,7 @@
 - Replaced the illustrated avatar icon with a clear plate-and-cutlery mark across web/PWA sizes.
 - The macro-analysis link now opens a temporary ChatGPT chat and copies a shorter bilingual prompt requesting daily totals and up to two suggestions.
 - Matched the PWA theme color to the new app shell and bumped the offline cache version.
-- Production build and TypeScript checks pass. Responsive browser QA runs on the Vercel preview before release.
+- Verified the production build and TypeScript checks, Russian and English layouts, mobile and desktop views, meal/snack entries, goals, day details, persisted entries after reload, and the clipboard/temporary-chat flow on the Vercel preview.
 
 ## 2026-08-04
 

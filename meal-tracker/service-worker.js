@@ -1,7 +1,7 @@
 // EatLog — simple offline-first Service Worker
 // Note: Service Workers require HTTPS (or http://localhost)
 
-const CACHE_VERSION = 'eatlog-v14';
+const CACHE_VERSION = 'eatlog-v15';
 const CORE_ASSETS = [
   '/',
   '/index.html',
