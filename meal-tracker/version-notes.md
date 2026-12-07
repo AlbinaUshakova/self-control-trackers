@@ -1,6 +1,14 @@
 # Version Notes
 
-## 2026-12-07
+## 2026-12-07 — voice input
+
+- Added editable Russian/English meal dictation using the browser speech API, with stop, permission/error feedback, and a keyboard-dictation hint when unsupported.
+- Existing draft text is preserved; interim recognition updates do not duplicate words. Recording stops when leaving the screen or hiding the app.
+- Added a short ChatGPT feature hint for an empty Today screen.
+- Documented browser speech processing and audio handling on the privacy pages.
+- Added lifecycle tests for dictation, including late results, manual-edit cancellation, stop, silence, permission failure, and start failure.
+
+## 2026-12-07 — visual refresh
 
 - Refreshed Today, Stats, and Goals with warm light surfaces and a plum accent.
 - Matched support and privacy pages, contact links, and footer actions to the same theme; localized footer labels.

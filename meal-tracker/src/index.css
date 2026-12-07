@@ -60,6 +60,8 @@
   .section-icon { @apply flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-accentSoft text-accent; }
   .field { @apply w-full rounded-[18px] border border-line bg-shell px-4 py-3.5 text-base leading-relaxed text-text outline-none transition placeholder:text-[#99909d] focus:border-accent/60 focus:bg-panel focus:ring-4 focus:ring-accent/10; }
   .field[aria-invalid="true"] { @apply border-danger ring-4 ring-danger/10; }
+  .voice-button { @apply absolute bottom-3 right-3 inline-flex h-11 w-11 items-center justify-center rounded-xl border border-accent/15 bg-panel text-accent hover:bg-accentSoft disabled:opacity-60; }
+  .voice-button-active { @apply border-accent bg-accent text-white hover:bg-[#62477f]; }
   .button-primary { @apply inline-flex min-h-[52px] w-full items-center justify-center gap-2 rounded-2xl bg-accent px-4 text-sm font-semibold text-white shadow-accent hover:bg-[#62477f] active:bg-[#583f74] disabled:bg-[#ede8f0] disabled:text-[#82738d] disabled:shadow-none; }
   .button-secondary { @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-line bg-panel px-4 text-sm font-medium text-text hover:bg-panelAlt; }
 

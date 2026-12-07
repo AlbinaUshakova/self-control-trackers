@@ -8,10 +8,12 @@ import {
   Clock3,
   Cookie,
   Globe,
+  Mic,
   MoonStar,
   Pencil,
   Plus,
   Salad,
+  Square,
   Target,
   Trash2,
   Utensils,
@@ -20,6 +22,8 @@ import {
 import { CHATGPT_TEMPORARY_CHAT_URL, CURRENT_UPDATE_NOTICE_VERSION, MEAL_NOTE_MAX_LENGTH } from "./lib/constants";
 import { computeDailyStats, formatDateDMY, formatInterval, formatMealIntervalStat, formatNumberPerDay, formatTimeHM, formatTodayFeedTitle, getAllMealsSorted, getDayKey, getTodayMeals, pruneOldMeals, roundToHalfHour } from "./lib/date";
 import { t } from "./lib/i18n";
+import { getSpeechConstructor, startMealDictation } from "./lib/meal-dictation";
+import type { MealDictation } from "./lib/meal-dictation";
 import { isWelcomeSeen, loadGoals, loadLang, loadMeals, markUpdateNoticeSeen, markWelcomeSeen, saveGoals, saveLang, saveMeals, shouldShowUpdateNotice } from "./lib/storage";
 import type { ConfirmState, DailyStats, GoalsState, Lang, MealEntry, PeriodKey, ToastState, ViewKey } from "./types";
 
@@ -87,6 +91,10 @@ function App() {
   const [view, setView] = useState<ViewKey>("today");
   const [period, setPeriod] = useState<PeriodKey>("today");
   const [mealNote, setMealNote] = useState("");
+  const [isListening, setIsListening] = useState(false);
+  const [voiceStopping, setVoiceStopping] = useState(false);
+  const [voiceMessage, setVoiceMessage] = useState("");
+  const dictationRef = useRef<MealDictation | null>(null);
   const [toast, setToast] = useState<null | ToastState>(null);
   const [confirmState, setConfirmState] = useState<null | ConfirmState>(null);
   const [detailDay, setDetailDay] = useState<null | DailyStats>(null);
@@ -100,6 +108,26 @@ function App() {
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: "auto" });
   }, [view]);
+
+  useEffect(() => {
+    function cancelDictation() {
+      dictationRef.current?.cancel();
+      dictationRef.current = null;
+      setIsListening(false);
+      setVoiceStopping(false);
+      setVoiceMessage("");
+    }
+    function handleVisibility() {
+      if (document.hidden) cancelDictation();
+    }
+    cancelDictation();
+    document.addEventListener("visibilitychange", handleVisibility);
+    return () => {
+      document.removeEventListener("visibilitychange", handleVisibility);
+      dictationRef.current?.cancel();
+      dictationRef.current = null;
+    };
+  }, [view, lang]);
 
   useEffect(() => {
     saveLang(lang);
@@ -179,7 +207,7 @@ function App() {
   }
 
   function handleAddMeal() {
-    if (!noteValid) return;
+    if (!noteValid || isListening) return;
     const newMeal: MealEntry = {
       id: `m_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
       ts: Date.now(),
@@ -188,6 +216,53 @@ function App() {
     };
     setMeals((current) => pruneOldMeals([...current, newMeal]));
     setMealNote("");
+  }
+
+  function toggleDictation() {
+    if (isListening) {
+      setVoiceStopping(true);
+      dictationRef.current?.stop();
+      return;
+    }
+    const Recognition = getSpeechConstructor();
+    if (!Recognition) {
+      setVoiceMessage(t(lang, "voice.unsupported"));
+      return;
+    }
+    setVoiceMessage("");
+    setVoiceStopping(false);
+    setIsListening(true);
+    try {
+      dictationRef.current = startMealDictation(Recognition, {
+        lang: lang === "ru" ? "ru-RU" : "en-US",
+        text: mealNote,
+        onText: setMealNote,
+        onEnd: () => {
+          dictationRef.current = null;
+          setIsListening(false);
+          setVoiceStopping(false);
+        },
+        onError: (error) => {
+          const key = error === "not-allowed" || error === "service-not-allowed" ? "voice.permission"
+            : error === "audio-capture" ? "voice.microphone"
+            : error === "network" ? "voice.network"
+            : error === "no-speech" ? "voice.noSpeech" : "voice.error";
+          setVoiceMessage(t(lang, key));
+        }
+      });
+    } catch {
+      setIsListening(false);
+      setVoiceMessage(t(lang, "voice.error"));
+    }
+  }
+
+  function editMealDraft(value: string) {
+    dictationRef.current?.cancel();
+    dictationRef.current = null;
+    setIsListening(false);
+    setVoiceStopping(false);
+    setVoiceMessage("");
+    setMealNote(value);
   }
 
   function toggleSnack(id: string) {
@@ -373,9 +448,15 @@ function App() {
                   <span className="section-icon" aria-hidden="true"><Utensils size={18} strokeWidth={1.6} /></span>
                 </div>
                 <label htmlFor="mealNote" className="sr-only">{t(lang, "textarea.label")}</label>
-                <textarea id="mealNote" value={mealNote} onChange={(event) => setMealNote(event.target.value)} placeholder={t(lang, "textarea.placeholder")} aria-invalid={!noteValid} aria-describedby={noteValid ? undefined : "mealNoteHint"} className="field min-h-[112px]" />
+                <div className="relative">
+                  <textarea id="mealNote" value={mealNote} onChange={(event) => editMealDraft(event.target.value)} placeholder={t(lang, "textarea.placeholder")} aria-invalid={!noteValid} aria-describedby={!noteValid ? "mealNoteHint" : isListening || voiceMessage ? "voiceStatus" : undefined} className="field min-h-[112px] pr-16" />
+                  <button type="button" onClick={toggleDictation} disabled={voiceStopping} aria-pressed={isListening} aria-label={t(lang, isListening ? "voice.stop" : "voice.start")} title={t(lang, isListening ? "voice.stop" : "voice.start")} className={`voice-button ${isListening ? "voice-button-active" : ""}`}>
+                    {isListening ? <Square size={15} fill="currentColor" aria-hidden="true" /> : <Mic size={19} strokeWidth={1.7} aria-hidden="true" />}
+                  </button>
+                </div>
+                <p id="voiceStatus" role="status" className={isListening || voiceMessage ? "mt-2 text-xs leading-5 text-accent" : "sr-only"}>{isListening ? t(lang, voiceStopping ? "voice.processing" : "voice.listening") : voiceMessage}</p>
                 {!noteValid ? <p id="mealNoteHint" className="mt-2 text-[11px] leading-5 text-danger">{t(lang, "textarea.error")}</p> : null}
-                <button type="button" onClick={handleAddMeal} disabled={!noteValid} className="button-primary mt-4">
+                <button type="button" onClick={handleAddMeal} disabled={!noteValid || isListening} className="button-primary mt-4">
                   <Plus size={18} strokeWidth={1.8} aria-hidden="true" />{t(lang, "btn.eating")}
                 </button>
                 <p className="last-meal"><Clock3 size={13} aria-hidden="true" /><span>{t(lang, "last.meal")}<span className="font-medium text-text">{sinceLast}</span></span></p>
@@ -418,12 +499,12 @@ function App() {
                     })}
                   </div>
                 )}
-                {todayMeals.length ? (
-                  <div className="mt-5 rounded-[18px] bg-accentSoft/60 p-4">
+                <div className="mt-5 rounded-[18px] bg-accentSoft/60 p-4">
+                  {todayMeals.length ? <>
                     <a href={CHATGPT_TEMPORARY_CHAT_URL} target="_blank" rel="noopener noreferrer" onClick={(event) => { if (!sendToChatGpt()) event.preventDefault(); }} className="button-secondary w-full border-accent/15 text-accent">{t(lang, "chatgpt.btn")}<ArrowUpRight size={15} className="shrink-0" aria-hidden="true" /></a>
                     <p className="mt-2 text-[11px] leading-5 text-muted">{t(lang, "chatgpt.desc")}</p>
-                  </div>
-                ) : null}
+                  </> : <p className="text-xs leading-5 text-accent">{t(lang, "chatgpt.emptyHint")}</p>}
+                </div>
               </section>
             </div>
           )}
