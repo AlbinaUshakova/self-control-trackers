@@ -1,0 +1,18 @@
+EatLog is an offline personal meal diary. No sign-in, demo account, subscription, purchase, special entitlement or server setup is needed. The core diary works from the first launch without network access.
+
+Review steps:
+1. On Today, add a meal with a food note; add a snack using the snack option. The daily summary updates.
+2. Edit the note/time using the entry controls. Delete an entry via confirmation.
+3. Open Statistics and switch between 7, 14 and 21 days. Tap a day to read its entries.
+4. Open Goals, set or disable meal/snack goals, then scroll to Data.
+5. Export CSV or Save backup to open the native iOS share sheet. Restore an EatLog JSON backup via Files; import merges entries and confirms restoring goals.
+6. Close and reopen the app; entries remain in native local storage. History is limited to a rolling 21 days.
+7. The optional ChatGPT shortcut is available when food notes exist. A disclosure asks permission to copy today's notes to the clipboard and open an external OpenAI ChatGPT temporary-chat link. EatLog does not submit data to OpenAI or embed an AI service. Users must paste/send the prompt themselves. Cancelling leaves the diary fully usable. The external service requires internet and may require its own account.
+8. Switch between English and Russian in the header. Privacy and Support are available in the footer and bundled offline.
+
+Native functions include durable UserDefaults storage, protected temporary exports and the system share sheet, iPad-safe sharing, a native external-app/clipboard handoff with consent, and fully bundled offline launch. The app does not load the website as its main screen.
+
+EatLog is a general-wellbeing diary, not a medical device or source of medical advice. It has no ads, analytics, microphone access, HealthKit integration, automatic cross-device sync or in-app purchases.
+
+Support URL: https://eatlog-tracker.vercel.app/support
+Privacy URL: https://eatlog-tracker.vercel.app/privacy

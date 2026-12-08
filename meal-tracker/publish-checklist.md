@@ -1,12 +1,15 @@
-# Publish Checklist
+# Publishing
 
-- Verify the main meal logging flow on 360px, 375px, 390px, 768px, and 1024px widths.
-- Confirm there is no horizontal scroll on the main app screen, support page, and privacy page.
-- Open the deployed app URL, support URL, and privacy URL on the public host.
-- Verify both Vercel clean URLs and GitHub Pages `.html` URLs for support and privacy pages.
-- Check that `manifest.json`, `theme-color`, icons `192` and `512`, and `apple-touch-icon` are reachable.
-- Install the app as a PWA on iPhone and Android.
-- Open the app once online, then confirm the shell opens offline.
-- Confirm exported data downloads correctly.
-- Confirm the support email is visible and tappable from support and privacy pages.
-- Smoke-check the public deploy after release, not only localhost.
+## App Store
+
+Use `app-store/SUBMISSION.md`, `app-store/metadata/`, `native-packaging-setup.md` and `release-qa-checklist.md`. A successful web build alone is not an iOS release. Never submit an unsigned archive or use browser screenshots as native screenshots.
+
+## Web deployment
+
+- Build and test the branch before merging into the Vercel production branch `main`.
+- Check Today, edit modal, CSV export, JSON backup/import and existing localStorage migration on mobile and desktop.
+- Confirm no horizontal overflow at 360, 390, 768 and 1024px.
+- Public `/support` and `/privacy` must match the policy shipped in iOS.
+- Check manifest, 192/512 icons, apple-touch-icon and service worker on the public host.
+- Verify PWA offline launch after an initial online visit; iOS native offline launch uses bundled files instead.
+- Smoke-check the public deployed URL. A branch/PR is not a production deployment.

@@ -1,0 +1,1 @@
+First iOS release: an offline meal diary, daily and 21-day statistics, native file sharing, and backup import and export.

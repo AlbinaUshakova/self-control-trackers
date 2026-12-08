@@ -14,11 +14,14 @@ import {
   Target,
   Trash2,
   Utensils,
+  Upload,
   X
 } from "lucide-react";
 import { CHATGPT_TEMPORARY_CHAT_URL, CURRENT_UPDATE_NOTICE_VERSION, MEAL_NOTE_MAX_LENGTH } from "./lib/constants";
 import { computeDailyStats, formatDateDMY, formatInterval, formatMealIntervalStat, formatNumberPerDay, formatTimeHM, formatTodayFeedTitle, getAllMealsSorted, getDayKey, getTodayMeals, pruneOldMeals, roundToHalfHour } from "./lib/date";
 import { t } from "./lib/i18n";
+import { isNativeIOS, Native, shareTextFile } from "./lib/native";
+import { createBackup, createMealCSV, MAX_BACKUP_BYTES, mergeMeals, parseBackup } from "./lib/backup";
 import { isWelcomeSeen, loadGoals, loadLang, loadMeals, markUpdateNoticeSeen, markWelcomeSeen, saveGoals, saveLang, saveMeals, shouldShowUpdateNotice } from "./lib/storage";
 import type { ConfirmState, DailyStats, GoalsState, Lang, MealEntry, PeriodKey, ToastState, ViewKey } from "./types";
 
@@ -105,11 +108,16 @@ function App() {
   const [view, setView] = useState<ViewKey>("today");
   const [period, setPeriod] = useState<PeriodKey>("7");
   const [mealNote, setMealNote] = useState("");
+  const [editEntry, setEditEntry] = useState<null | { id: string; note: string; time: string }>(null);
+  const [editError, setEditError] = useState("");
+  const [storageFailed, setStorageFailed] = useState(false);
+  const [fileBusy, setFileBusy] = useState(false);
+  const importRef = useRef<HTMLInputElement>(null);
   const [toast, setToast] = useState<null | ToastState>(null);
   const [confirmState, setConfirmState] = useState<null | ConfirmState>(null);
   const [detailDay, setDetailDay] = useState<null | DailyStats>(null);
   const [showInstallHelp, setShowInstallHelp] = useState(false);
-  const [showUpdateNotice, setShowUpdateNotice] = useState(() => shouldShowUpdateNotice(CURRENT_UPDATE_NOTICE_VERSION));
+  const [showUpdateNotice, setShowUpdateNotice] = useState(() => !isNativeIOS && shouldShowUpdateNotice(CURRENT_UPDATE_NOTICE_VERSION));
   const [goalDraft, setGoalDraft] = useState({
     meals: goals.mealsPerDay == null ? "" : String(goals.mealsPerDay),
     maxSnacks: goals.maxSnacksPerDay == null ? "" : String(goals.maxSnacksPerDay)
@@ -118,6 +126,14 @@ function App() {
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: "auto" });
   }, [view]);
+
+  useEffect(() => {
+    function storageStatus(event: Event) {
+      setStorageFailed(Boolean((event as CustomEvent<{ failed: boolean }>).detail.failed));
+    }
+    window.addEventListener("eatlog-storage-status", storageStatus);
+    return () => window.removeEventListener("eatlog-storage-status", storageStatus);
+  }, []);
 
   useEffect(() => {
     saveLang(lang);
@@ -169,7 +185,7 @@ function App() {
   }, [allSorted, lang]);
 
   useEffect(() => {
-    if (!isWelcomeSeen()) setShowInstallHelp(true);
+    if (!isNativeIOS && !isWelcomeSeen()) setShowInstallHelp(true);
   }, []);
 
   function persistGoals(next: GoalsState) {
@@ -210,56 +226,65 @@ function App() {
     });
   }
 
-  function editMealNote(id: string) {
-    const next = window.prompt(t(lang, "textarea.label"), meals.find((meal) => meal.id === id)?.note ?? "");
-    if (next == null) return;
-    setMeals((current) => current.map((meal) => meal.id === id ? { ...meal, note: next.trim() } : meal));
+  function openMealEditor(id: string) {
+    const meal = meals.find((item) => item.id === id);
+    if (!meal) return;
+    setEditError("");
+    setEditEntry({ id, note: meal.note, time: formatTimeHM(meal.ts, "en") });
   }
 
-  function editMealTime(id: string) {
-    const currentMeal = meals.find((meal) => meal.id === id);
-    if (!currentMeal) return;
-    const current = formatTimeHM(currentMeal.ts, "en").replace(/\s/g, "");
-    const input = window.prompt(`${t(lang, "alert.invalidTime")}`, current);
-    if (!input) return;
-    const parsed = parseTimeInput(input);
-    if (!parsed) {
-      window.alert(t(lang, "alert.invalidTime"));
-      return;
-    }
-    const { hh, mm } = parsed;
-    if (hh > 23 || mm > 59) {
-      window.alert(t(lang, "alert.invalidTimeRange"));
-      return;
-    }
-    setMeals((currentList) => currentList.map((meal) => {
-      if (meal.id !== id) return meal;
-      const nextDate = new Date(meal.ts);
-      nextDate.setHours(hh, mm, 0, 0);
-      return { ...meal, ts: nextDate.getTime() };
+  function saveMealEdit() {
+    if (!editEntry) return;
+    const time = parseTimeInput(editEntry.time);
+    if (!time || time.hh > 23 || time.mm > 59) { setEditError(t(lang, "alert.invalidTime")); return; }
+    if (editEntry.note.length > MEAL_NOTE_MAX_LENGTH) { setEditError(t(lang, "textarea.error")); return; }
+    setMeals((current) => current.map((meal) => {
+      if (meal.id !== editEntry.id) return meal;
+      const date = new Date(meal.ts);
+      date.setHours(time.hh, time.mm, 0, 0);
+      return { ...meal, ts: date.getTime(), note: editEntry.note.trim() };
     }));
+    setEditEntry(null);
   }
 
-  function exportMeals() {
-    if (!allSorted.length) {
-      window.alert(t(lang, "export.noData"));
-      return;
-    }
-    const header = ["day_key", "date", "time", "type", "note"];
-    const rows = allSorted.map((meal) => {
-      const dayKey = getDayKey(meal.ts);
-      const d = new Date(meal.ts);
-      const date = d.toLocaleDateString(lang === "ru" ? "ru-RU" : "en-US", { year: "numeric", month: "2-digit", day: "2-digit" });
-      const time = formatTimeHM(meal.ts, lang);
-      return [dayKey, date, time, meal.isSnack ? "snack" : "meal", meal.note.split(";").join(",")];
-    });
-    const blob = new Blob([[header, ...rows].map((row) => row.join(";")).join("\n")], { type: "text/csv;charset=utf-8;" });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = `eatlog_meals_${new Date().toISOString().slice(0, 10)}.csv`;
-    link.click();
-    URL.revokeObjectURL(url);
+  async function exportData(backup: boolean) {
+    if (fileBusy) return;
+    if (!backup && !allSorted.length) { setToast({ title: t(lang, "export.noData") }); return; }
+    setFileBusy(true);
+    try {
+      const date = new Date().toISOString().slice(0, 10);
+      await shareTextFile(
+        `eatlog_${backup ? "backup" : "meals"}_${date}.${backup ? "json" : "csv"}`,
+        backup ? createBackup(allSorted, goals) : createMealCSV(allSorted, lang),
+        backup ? "application/json;charset=utf-8" : "text/csv;charset=utf-8",
+        t(lang, backup ? "backup.export" : "export.btn")
+      );
+    } catch { setToast({ title: t(lang, "export.error") }); }
+    finally { setFileBusy(false); }
+  }
+
+  async function importBackup(file: File | undefined) {
+    if (!file || fileBusy) return;
+    setFileBusy(true);
+    try {
+      if (file.size > MAX_BACKUP_BYTES) throw new Error("Too large");
+      const backup = parseBackup(await file.text());
+      const recent = pruneOldMeals(backup.meals);
+      if (backup.meals.length && !recent.length) { setToast({ title: t(lang, "backup.expired") }); return; }
+      const added = mergeMeals(meals, recent).length - meals.length;
+      setConfirmState({
+        title: t(lang, "backup.import"),
+        body: t(lang, "backup.confirm", { count: added }),
+        confirmText: t(lang, "backup.restore"),
+        onConfirm: () => {
+          setMeals((current) => pruneOldMeals(mergeMeals(current, recent)));
+          persistGoals(backup.goals);
+          setConfirmState(null);
+          setToast({ title: t(lang, "backup.done") });
+        }
+      });
+    } catch { setToast({ title: t(lang, "backup.invalid") }); }
+    finally { setFileBusy(false); if (importRef.current) importRef.current.value = ""; }
   }
 
   function resetHistory() {
@@ -323,6 +348,20 @@ function App() {
     return true;
   }
 
+  function requestNativeAnalysis() {
+    const foodLog = todayMeals.map((meal) => meal.note.trim()).filter(Boolean).join("\n");
+    if (!foodLog) { setToast({ title: t(lang, "chatgpt.noData") }); return; }
+    setConfirmState({
+      title: t(lang, "chatgpt.consentTitle"),
+      body: t(lang, "chatgpt.consentBody"),
+      confirmText: t(lang, "chatgpt.consentOpen"),
+      onConfirm: () => {
+        setConfirmState(null);
+        void Native.openTemporaryChat({ prompt: buildNutritionPrompt(lang, foodLog) }).catch(() => setToast({ title: t(lang, "chatgpt.copyError") }));
+      }
+    });
+  }
+
   function closeInstallHelp() {
     markWelcomeSeen();
     setShowInstallHelp(false);
@@ -367,6 +406,7 @@ function App() {
           </div>
         </nav>
 
+        {storageFailed ? <p role="alert" className="mb-4 rounded-2xl bg-danger/10 p-3 text-xs leading-5 text-danger">{t(lang, "storage.error")}</p> : null}
         <main id={`panel-${view}`} role="tabpanel" aria-labelledby={`tab-${view}`} className="pb-4">
           {view === "today" && (
             <div className="space-y-4">
@@ -409,8 +449,8 @@ function App() {
                           </div>
                           <p className="mt-2 text-[11px] leading-5 text-muted">{prev ? t(lang, "interval.sincePrev", { value: formatInterval(meal.ts - prev.ts, lang) }) : t(lang, "interval.first")}</p>
                           <div className="mt-3 flex justify-end gap-1.5">
-                            <button type="button" onClick={() => editMealTime(meal.id)} aria-label={t(lang, "meal.editTime")} className="icon-button"><Clock3 size={16} /></button>
-                            <button type="button" onClick={() => editMealNote(meal.id)} aria-label={t(lang, "meal.editNote")} className="icon-button"><Pencil size={16} /></button>
+                            <button type="button" onClick={() => openMealEditor(meal.id)} aria-label={t(lang, "meal.editTime")} className="icon-button"><Clock3 size={16} /></button>
+                            <button type="button" onClick={() => openMealEditor(meal.id)} aria-label={t(lang, "meal.editNote")} className="icon-button"><Pencil size={16} /></button>
                             <button type="button" onClick={() => deleteMeal(meal.id)} aria-label={t(lang, "confirm.ok")} className="icon-button icon-button-danger"><Trash2 size={16} /></button>
                           </div>
                         </article>
@@ -420,7 +460,7 @@ function App() {
                 )}
                 <div className="mt-5 rounded-[18px] bg-accentSoft/60 p-4">
                   {todayMeals.length ? <>
-                    <a href={CHATGPT_TEMPORARY_CHAT_URL} target="_blank" rel="noopener noreferrer" onClick={(event) => { if (!sendToChatGpt()) event.preventDefault(); }} className="button-secondary w-full border-accent/15 text-accent">{t(lang, "chatgpt.btn")}<ArrowUpRight size={15} className="shrink-0" aria-hidden="true" /></a>
+                    <a href={CHATGPT_TEMPORARY_CHAT_URL} target="_blank" rel="noopener noreferrer" onClick={(event) => { if (isNativeIOS) { event.preventDefault(); requestNativeAnalysis(); } else if (!sendToChatGpt()) event.preventDefault(); }} className="button-secondary w-full border-accent/15 text-accent">{t(lang, "chatgpt.btn")}<ArrowUpRight size={15} className="shrink-0" aria-hidden="true" /></a>
                     <p className="mt-2 text-[11px] leading-5 text-muted">{t(lang, "chatgpt.desc")}</p>
                   </> : <p className="text-xs leading-5 text-accent">{t(lang, "chatgpt.emptyHint")}</p>}
                 </div>
@@ -470,7 +510,10 @@ function App() {
 
               <section className="surface-card">
                 <h2 className="mb-4 text-[13px] font-semibold">{t(lang, "data.storage")}</h2>
-                <button type="button" onClick={exportMeals} className="data-action"><span className="section-icon"><ArrowDownToLine size={17} /></span><span><span className="block text-sm font-medium">{t(lang, "export.btn")}</span><span className="mt-1 block text-[11px] leading-5 text-muted">{t(lang, "export.desc")}</span></span><ChevronRight size={15} className="text-muted" aria-hidden="true" /></button>
+                <button type="button" onClick={() => void exportData(false)} disabled={fileBusy} className="data-action"><span className="section-icon"><ArrowDownToLine size={17} /></span><span><span className="block text-sm font-medium">{t(lang, "export.btn")}</span><span className="mt-1 block text-[11px] leading-5 text-muted">{t(lang, "export.desc")}</span></span><ChevronRight size={15} className="text-muted" aria-hidden="true" /></button>
+                <button type="button" onClick={() => void exportData(true)} disabled={fileBusy} className="data-action mt-2"><span className="section-icon"><ArrowDownToLine size={17} /></span><span><span className="block text-sm font-medium">{t(lang, "backup.export")}</span><span className="mt-1 block text-[11px] leading-5 text-muted">{t(lang, "backup.exportHint")}</span></span><ChevronRight size={15} className="text-muted" aria-hidden="true" /></button>
+                <button type="button" onClick={() => importRef.current?.click()} disabled={fileBusy} className="data-action mt-2"><span className="section-icon"><Upload size={17} /></span><span><span className="block text-sm font-medium">{t(lang, "backup.import")}</span><span className="mt-1 block text-[11px] leading-5 text-muted">{t(lang, "backup.importHint")}</span></span><ChevronRight size={15} className="text-muted" aria-hidden="true" /></button>
+                <input ref={importRef} type="file" accept=".json,application/json" className="hidden" aria-label={t(lang, "backup.import")} onChange={(event) => void importBackup(event.target.files?.[0])} />
                 <button type="button" onClick={resetHistory} className="data-action mt-2"><span className="section-icon bg-danger/5 text-danger"><Trash2 size={17} /></span><span><span className="block text-sm font-medium text-danger">{t(lang, "reset.btn")}</span><span className="mt-1 block text-[11px] leading-5 text-muted">{t(lang, "reset.hint")}</span></span><ChevronRight size={15} className="text-muted" aria-hidden="true" /></button>
               </section>
             </div>
@@ -509,11 +552,21 @@ function App() {
 
         <footer className="app-footer">
           <div className="flex flex-wrap items-center justify-center gap-x-4">
-            <a className="footer-link" href="./support.html">{t(lang, "footer.support")}</a><a className="footer-link" href="./privacy.html">{t(lang, "footer.privacy")}</a><button type="button" onClick={() => setShowInstallHelp(true)} className="footer-link">{t(lang, "footer.install")}</button>
+            <a className="footer-link" href="./support.html">{t(lang, "footer.support")}</a><a className="footer-link" href="./privacy.html">{t(lang, "footer.privacy")}</a>{!isNativeIOS ? <button type="button" onClick={() => setShowInstallHelp(true)} className="footer-link">{t(lang, "footer.install")}</button> : null}
           </div>
         </footer>
       </div>
 
+      {editEntry ? (
+        <Overlay title={t(lang, "meal.editTitle")} closeLabel={t(lang, "dialog.close")} onClose={() => setEditEntry(null)}>
+          <label htmlFor="editMealTime" className="mb-2 block text-xs font-medium">{t(lang, "meal.time")}</label>
+          <input id="editMealTime" type="time" value={editEntry.time} onChange={(event) => { setEditError(""); setEditEntry({ ...editEntry, time: event.target.value }); }} className="field" />
+          <label htmlFor="editMealNote" className="mb-2 mt-4 block text-xs font-medium">{t(lang, "textarea.label")}</label>
+          <textarea id="editMealNote" value={editEntry.note} onChange={(event) => { setEditError(""); setEditEntry({ ...editEntry, note: event.target.value }); }} className="field min-h-[112px]" />
+          {editError ? <p role="alert" className="mt-2 text-xs text-danger">{editError}</p> : null}
+          <button type="button" onClick={saveMealEdit} className="button-primary mt-4">{t(lang, "meal.save")}</button>
+        </Overlay>
+      ) : null}
       {detailDay ? (
         <Overlay onClose={() => setDetailDay(null)} title={formatDateDMY(detailDay.ts, lang)} closeLabel={t(lang, "dialog.close")}>
           {allSorted.filter((meal) => getDayKey(meal.ts) === detailDay.key).map((meal, index, list) => (

@@ -1,0 +1,17 @@
+A simple diary for what you ate and when.
+
+Log a meal or snack, add a short note, and see the time between entries. Your day stays easy to read, with a summary on Today and trends over 7, 14 or 21 days.
+
+• Add, edit and delete meals and snacks.
+• Set your own daily meal and snack goals, or leave them off.
+• See daily totals and average intervals.
+• Keep the most recent 21 days of history.
+• Export a CSV, or save and restore an EatLog backup using Files and the iOS share menu.
+• Use English or Russian.
+• Work offline from the first launch, without an account.
+
+Your diary stays on your device. EatLog has no ads, tracking or built-in cloud sync. You can move recent entries from the web version by exporting an EatLog backup and opening it in the iOS app.
+
+Want a rough nutrition estimate? An optional shortcut copies a short prompt with today's food notes and opens ChatGPT. You choose whether to paste it there. No notes are sent to OpenAI automatically. Internet and access to ChatGPT are needed for that separate service; estimates may be inaccurate.
+
+EatLog is a personal diary for general wellbeing, not medical advice or a medical device.

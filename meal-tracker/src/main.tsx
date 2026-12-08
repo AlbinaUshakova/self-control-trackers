@@ -2,6 +2,7 @@ import React from "react";
 import ReactDOM from "react-dom/client";
 import { Capacitor } from "@capacitor/core";
 import App from "./App";
+import { initializeStorage } from "./lib/persistence";
 import "./index.css";
 
 const isNativePlatform = Capacitor.isNativePlatform();
@@ -51,8 +52,22 @@ if (!isNativePlatform && "serviceWorker" in navigator && (window.location.protoc
   });
 }
 
-ReactDOM.createRoot(document.getElementById("root")!).render(
-  <React.StrictMode>
-    <App />
-  </React.StrictMode>
-);
+const root = ReactDOM.createRoot(document.getElementById("root")!);
+
+async function startApp() {
+  try {
+    await initializeStorage();
+    root.render(<React.StrictMode><App /></React.StrictMode>);
+  } catch {
+    const ru = document.documentElement.lang === "ru";
+    root.render(
+      <main className="app-frame justify-center gap-4 p-8">
+        <h1 className="section-title">EatLog</h1>
+        <p>{ru ? "Не удалось открыть сохранённые данные. Попробуйте снова." : "Could not open saved data. Please try again."}</p>
+        <button className="button-primary" onClick={() => void startApp()}>{ru ? "Повторить" : "Try again"}</button>
+      </main>
+    );
+  }
+}
+
+void startApp();

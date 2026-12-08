@@ -1,0 +1,15 @@
+{
+  "bundleId": "com.albinaushakova.eatlog",
+  "sku": "eatlog-ios-001",
+  "version": "1.0.0",
+  "build": "1",
+  "primaryLanguage": "en-US",
+  "category": "Health & Fitness",
+  "supportURL": "https://eatlog-tracker.vercel.app/support",
+  "privacyURL": "https://eatlog-tracker.vercel.app/privacy",
+  "copyright": "2026 Albi",
+  "releaseMode": "MANUAL",
+  "signInRequired": false,
+  "containsAds": false,
+  "containsInAppPurchases": false
+}
