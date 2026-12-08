@@ -1,3 +1,11 @@
+# iOS preparation — 2026-12-08
+
+- Native iOS storage, CSV/JSON system sharing and validated backup restore.
+- Consent before the optional external ChatGPT handoff; custom meal editor.
+- Approved icon and launch screen; app privacy manifest and shared Xcode scheme.
+- Bilingual App Store metadata, native-aware policies, unsigned archive command and CI.
+- See app-store/VALIDATION.md for actual checks and remaining submission blockers.
+
 # Version Notes
 
 ## 2026-12-07 — simpler input and daily summary

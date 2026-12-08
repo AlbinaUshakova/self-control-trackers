@@ -24,7 +24,9 @@
 - добавлять приёмы пищи и перекусы
 - показывать интервалы между приёмами, включая последний приём в дневнике дня
 - считать статистику по дню и по периоду
-- хранить данные локально в `localStorage`
+- хранить данные локально: UserDefaults в iOS, `localStorage` в браузере
+- экспортировать CSV и сохранять/восстанавливать резервные копии JSON
+- использовать системное меню «Поделиться» на iPhone и iPad
 - копировать краткий запрос на оценку КБЖУ и открывать временный чат ChatGPT
 - работать как PWA через `service-worker.js`
 - публиковать отдельные `support` и `privacy` страницы
@@ -57,9 +59,11 @@ npm install
 npm run dev
 ```
 
-Production build:
+Проверки и production build (Node 22.18+, рекомендуется 24):
 
 ```bash
+npm test
+npm run check:app-store
 npm run build
 ```
 
@@ -87,6 +91,15 @@ GitHub Pages публикует содержимое папки `meal-tracker` �
 
 - `https://albinaushakova.github.io/self-control-trackers/meal-tracker/support.html`
 - `https://albinaushakova.github.io/self-control-trackers/meal-tracker/privacy.html`
+
+## iOS и App Store
+
+Нативный проект уже находится в `ios/App/App.xcodeproj`; повторно создавать его не нужно.
+После изменений выполните `npm run build && npx cap sync ios`.
+В iOS офлайн-режим доступен с первого запуска. Для переноса веб-дневника сохраните JSON-копию в «Цели → Данные» и восстановите её в iOS.
+
+Порядок публикации и оставшиеся действия владельца: [app-store/SUBMISSION.md](app-store/SUBMISSION.md).
+Результаты фактических проверок: [app-store/VALIDATION.md](app-store/VALIDATION.md).
 
 ## Текущее состояние
 

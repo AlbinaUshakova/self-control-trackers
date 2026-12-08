@@ -2,9 +2,11 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <title>EatLog Support</title>
-  <meta name="description" content="Support page for EatLog." />
+  <meta name="description" content="EatLog support: help with the meal tracker, offline mode, data export, and app behavior." />
+  <meta name="robots" content="index,follow" />
+  <link rel="canonical" href="https://eatlog-tracker.vercel.app/support.html" />
   <meta name="theme-color" content="#faf8f5" />
   <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png?v=20261207" />
   <style>
@@ -28,30 +30,86 @@
     [data-lang], [data-lang-inline] { display: none; }
     html[data-current-lang="en"] [data-lang="en"], html[data-current-lang="ru"] [data-lang="ru"] { display: block; }
     html[data-current-lang="en"] [data-lang-inline="en"], html[data-current-lang="ru"] [data-lang-inline="ru"] { display: inline; }
-    @media (max-width: 480px) { body { padding: 0; background: #faf8f5; } .page { padding: 24px 20px; border: 0; border-radius: 0; box-shadow: none; } }
+    @media (max-width: 480px) { body { padding: 0; background: #faf8f5; } .page { padding: max(24px, env(safe-area-inset-top)) max(20px, env(safe-area-inset-right)) max(24px, env(safe-area-inset-bottom)) max(20px, env(safe-area-inset-left)); border: 0; border-radius: 0; box-shadow: none; } }
   </style>
+  <script>
+    (function () {
+      var storageKey = "eatlog_lang";
+      var stored = null;
+      try { stored = localStorage.getItem(storageKey); } catch (_) {}
+      var browserLanguages = Array.isArray(navigator.languages) && navigator.languages.length
+        ? navigator.languages
+        : [navigator.language || "en"];
+      var lang = stored === "ru" || stored === "en"
+        ? stored
+        : browserLanguages.some(function (item) { return String(item).toLowerCase().indexOf("ru") === 0; }) ? "ru" : "en";
+      var meta = {
+        en: {
+          title: "EatLog Support",
+          description: "EatLog support: help with the meal tracker, offline mode, data export, and app behavior."
+        },
+        ru: {
+          title: "Поддержка EatLog",
+          description: "Поддержка EatLog: помощь по трекеру приемов пищи, офлайн-режиму, экспорту данных и работе приложения."
+        }
+      }[lang];
+      document.documentElement.lang = lang;
+      document.documentElement.setAttribute("data-current-lang", lang);
+      document.title = meta.title;
+      var description = document.querySelector('meta[name="description"]');
+      if (description) description.setAttribute("content", meta.description);
+    })();
+  </script>
 </head>
 <body>
   <main class="page">
-    <h1>EatLog Support</h1>
-    <p>EatLog is a local-first meal tracker for logging meals, snacks, and time gaps between them. It works in the browser and can be installed as a PWA after the first online open.</p>
-    <p>EatLog — локальный трекер приемов пищи. Он помогает фиксировать приемы пищи, перекусы и интервалы между ними, а после первого онлайн-открытия может запускаться как PWA.</p>
+    <h1 data-lang="en">EatLog Support</h1>
+    <h1 data-lang="ru">Поддержка EatLog</h1>
 
-    <h2>Common issues</h2>
-    <ul>
-      <li>If the app looks outdated, close it and reopen it while online so the service worker can refresh cached files.</li>
-      <li>If exported data is empty, check that you logged meals on this device and in this browser profile.</li>
-      <li>If history disappeared, verify whether old entries were automatically pruned by the 21-day retention rule.</li>
-      <li>Если приложение не открывается офлайн, сначала откройте его один раз с интернетом, чтобы офлайн-оболочка сохранилась в кеше.</li>
-    </ul>
+    <p data-lang="en">EatLog helps you note meals, snacks and the time between them. It is a diary for general wellbeing, not medical advice.</p>
+    <p data-lang="ru">EatLog помогает записывать еду, перекусы и интервалы между ними. Это дневник для наблюдения за привычками, а не медицинская рекомендация.</p>
 
-    <h2>Contact</h2>
-    <p>Support email: <a href="mailto:madebyalbi@gmail.com">madebyalbi@gmail.com</a></p>
-    <p class="note">Include `EatLog` in the subject line so support requests are easy to spot.</p>
+    <h2 data-lang="en">Move your diary to iPhone</h2>
+    <h2 data-lang="ru">Перенести дневник на iPhone</h2>
+
+    <p data-lang="en">In the web app, open Goals → Data → Save backup. Save the JSON file. In the iOS app, open Goals → Data → Restore backup and choose that file. Current entries are kept; saved goals are restored. Only entries from the last 21 days are imported. CSV is for reading in a spreadsheet and cannot be imported as a backup.</p>
+    <p data-lang="ru">В веб-версии откройте «Цели → Данные → Сохранить копию» и сохраните JSON-файл. В iOS-приложении выберите «Цели → Данные → Восстановить из копии» и откройте файл. Текущие записи сохранятся, цели восстановятся из копии. Импортируются записи за последние 21 день. CSV предназначен для таблиц: восстановить из него дневник нельзя.</p>
+
+    <h2 data-lang="en">Save and share</h2>
+    <h2 data-lang="ru">Сохранить и поделиться</h2>
+
+    <p data-lang="en">On iPhone and iPad, CSV and backup export open the system share menu. Choose Save to Files or another destination. On the website, your browser downloads the file. Save a backup before changing devices, removing the app or clearing browser data.</p>
+    <p data-lang="ru">На iPhone и iPad экспорт CSV и резервной копии открывает системное меню «Поделиться». Выберите «Сохранить в Файлы» или другое место. На сайте файл скачивает браузер. Сохраните копию перед сменой устройства, удалением приложения или очисткой данных браузера.</p>
+
+    <h2 data-lang="en">Offline and missing entries</h2>
+    <h2 data-lang="ru">Офлайн-режим и пропавшие записи</h2>
+
+    <p data-lang="en">The iOS app works offline from the first launch. The website must be opened online once before offline use. History is kept for 21 days and is separate for each browser profile or installed iOS app. There is no automatic sync. If saving fails, keep the app open and export a backup before retrying.</p>
+    <p data-lang="ru">iOS-приложение работает офлайн с первого запуска. Сайт нужно сначала открыть с интернетом. История хранится 21 день отдельно в каждом профиле браузера и установленном iOS-приложении. Автоматической синхронизации нет. Если появилось сообщение об ошибке сохранения, не закрывайте приложение: сначала экспортируйте копию, затем повторите попытку.</p>
+
+    <h2 data-lang="en">ChatGPT and dictation</h2>
+    <h2 data-lang="ru">ChatGPT и диктовка</h2>
+
+    <p data-lang="en">The optional ChatGPT shortcut copies today’s food notes and opens a temporary-chat link. Paste and send the prompt yourself. ChatGPT needs internet and is managed by OpenAI; check its temporary-chat setting after opening. Nutrition estimates may be inaccurate. For voice input, use dictation on your normal keyboard. EatLog does not request microphone access.</p>
+    <p data-lang="ru">Переход в ChatGPT по желанию копирует заметки о сегодняшней еде и открывает ссылку на временный чат. Вставьте и отправьте запрос самостоятельно. ChatGPT работает через интернет и управляется OpenAI: после перехода проверьте режим временного чата. Оценка КБЖУ может быть неточной. Для голосового ввода используйте диктовку обычной клавиатуры. EatLog не запрашивает доступ к микрофону.</p>
+
+    <h2 data-lang="en">Contact</h2>
+    <h2 data-lang="ru">Контакты</h2>
+
+    <p data-lang="en">Email support with “EatLog” in the subject and your device, app version and a short description of the problem. You do not need to send your diary.</p>
+    <p data-lang="ru">Напишите в поддержку с темой «EatLog», укажите устройство, версию приложения и коротко опишите проблему. Отправлять дневник необязательно.</p>
+
+    <p><a href="mailto:madebyalbi@gmail.com">madebyalbi@gmail.com</a></p>
 
     <div class="top-links">
-      <a href="./">Back to app</a>
-      <a href="./privacy.html">Privacy policy</a>
+      <a href="./">
+        <span data-lang-inline="en">Back to app</span>
+        <span data-lang-inline="ru">Назад в приложение</span>
+      </a>
+      <a href="./privacy.html">
+        <span data-lang-inline="en">Privacy policy</span>
+        <span data-lang-inline="ru">Политика конфиденциальности</span>
+      </a>
     </div>
   </main>
 </body>

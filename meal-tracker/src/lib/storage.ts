@@ -1,3 +1,4 @@
+import { readStoredValue, writeStoredValue } from "./persistence";
 import { DEFAULT_GOALS, LANG_KEY, STORAGE_KEY_GOALS, STORAGE_KEY_MEALS, STORAGE_KEY_UPDATE_NOTICE_VERSION, STORAGE_KEY_WELCOME_NOTICE_SEEN } from "./constants";
 import type { GoalsState, Lang, MealEntry } from "../types";
 
@@ -11,16 +12,18 @@ function safeParse<T>(value: null | string, fallback: T): T {
 }
 
 export function loadMeals() {
-  return safeParse<MealEntry[]>(localStorage.getItem(STORAGE_KEY_MEALS), []);
+  const raw = safeParse<unknown>(readStoredValue(STORAGE_KEY_MEALS), []);
+  return Array.isArray(raw) ? raw as MealEntry[] : [];
 }
 
 export function saveMeals(meals: MealEntry[]) {
-  localStorage.setItem(STORAGE_KEY_MEALS, JSON.stringify(meals));
+  writeStoredValue(STORAGE_KEY_MEALS, JSON.stringify(meals));
 }
 
 export function loadGoals() {
-  const raw = safeParse<Record<string, unknown>>(localStorage.getItem(STORAGE_KEY_GOALS), {});
-  const mealsPerDay = typeof raw.mealsPerDay === "number"
+  const parsed = safeParse<unknown>(readStoredValue(STORAGE_KEY_GOALS), {});
+  const raw = parsed && typeof parsed === "object" ? parsed as Record<string, unknown> : {};
+  const mealsPerDay = raw.mealsPerDay === null || typeof raw.mealsPerDay === "number"
     ? raw.mealsPerDay
     : (typeof raw.minMealsPerDay === "number" && raw.minMealsPerDay === raw.maxMealsPerDay)
       ? raw.minMealsPerDay
@@ -32,12 +35,12 @@ export function loadGoals() {
 
   return {
     mealsPerDay,
-    maxSnacksPerDay: typeof raw.maxSnacksPerDay === "number" ? raw.maxSnacksPerDay : DEFAULT_GOALS.maxSnacksPerDay
+    maxSnacksPerDay: raw.maxSnacksPerDay === null || typeof raw.maxSnacksPerDay === "number" ? raw.maxSnacksPerDay : DEFAULT_GOALS.maxSnacksPerDay
   };
 }
 
 export function saveGoals(goals: GoalsState) {
-  localStorage.setItem(STORAGE_KEY_GOALS, JSON.stringify(goals));
+  writeStoredValue(STORAGE_KEY_GOALS, JSON.stringify(goals));
 }
 
 export function detectBrowserLang(): Lang {
@@ -48,26 +51,26 @@ export function detectBrowserLang(): Lang {
 }
 
 export function loadLang(): Lang {
-  const raw = localStorage.getItem(LANG_KEY);
+  const raw = readStoredValue(LANG_KEY);
   return raw === "ru" || raw === "en" ? raw : detectBrowserLang();
 }
 
 export function saveLang(lang: Lang) {
-  localStorage.setItem(LANG_KEY, lang);
+  writeStoredValue(LANG_KEY, lang);
 }
 
 export function isWelcomeSeen() {
-  return localStorage.getItem(STORAGE_KEY_WELCOME_NOTICE_SEEN) === "1";
+  return readStoredValue(STORAGE_KEY_WELCOME_NOTICE_SEEN) === "1";
 }
 
 export function markWelcomeSeen() {
-  localStorage.setItem(STORAGE_KEY_WELCOME_NOTICE_SEEN, "1");
+  writeStoredValue(STORAGE_KEY_WELCOME_NOTICE_SEEN, "1");
 }
 
 export function shouldShowUpdateNotice(currentVersion: string) {
-  return localStorage.getItem(STORAGE_KEY_UPDATE_NOTICE_VERSION) !== currentVersion;
+  return readStoredValue(STORAGE_KEY_UPDATE_NOTICE_VERSION) !== currentVersion;
 }
 
 export function markUpdateNoticeSeen(version: string) {
-  localStorage.setItem(STORAGE_KEY_UPDATE_NOTICE_VERSION, version);
+  writeStoredValue(STORAGE_KEY_UPDATE_NOTICE_VERSION, version);
 }

@@ -62,7 +62,8 @@
     <script>
       (function () {
         const storageKey = "eatlog_lang";
-        const stored = localStorage.getItem(storageKey);
+        let stored = null;
+        try { stored = localStorage.getItem(storageKey); } catch (_) {}
         const browserLanguages = Array.isArray(navigator.languages) && navigator.languages.length
           ? navigator.languages
           : [navigator.language || "en"];

@@ -103,3 +103,10 @@
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
 }
+
+/* The installed iOS app already has a native full-screen container. */
+html[data-platform="ios"] .app-page { padding: 0; background: #faf8f5; }
+html[data-platform="ios"] .app-frame { min-height: 100dvh; max-width: 760px; border: 0; border-radius: 0; box-shadow: none; }
+html[data-platform="ios"] .app-header { border-radius: 0; }
+html[data-platform="ios"] input[type="time"] { min-height: 52px; }
+.data-action:disabled { opacity: 0.55; }
