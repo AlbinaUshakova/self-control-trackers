@@ -29,7 +29,7 @@ for (const lang of ['en-US', 'ru-RU']) {
   }
   assert.ok(Buffer.byteLength(read(`app-store/metadata/${lang}/keywords.txt`).trim()) <= 100, `${lang} keywords exceed 100 UTF-8 bytes`);
 }
-for (const file of ['privacy.html', 'support.html']) assert.equal(read(file), read(`public/${file}`), `${file} copies differ`);
+for (const file of ['privacy.html', 'support.html', 'licenses.html']) assert.equal(read(file), read(`public/${file}`), `${file} copies differ`);
 // PNG header: an opaque RGB/grayscale/palette image has no alpha channel or tRNS chunk.
 const icon = readFileSync('app-store/EatLog-Icon-1024.png');
 assert.equal(icon.subarray(1, 4).toString(), 'PNG');
